@@ -16,7 +16,7 @@ import uuid
 TOP = pathlib.Path(__file__).resolve().parent.parent.parent
 CONSOLE = os.environ.get('BEEBIUM_CONSOLE', str(TOP / 'tools/venv/Scripts/beebium-console.exe'))
 ROMS = pathlib.Path(os.environ.get('BEEBIUM_ROMS', TOP / 'tools/beebium/roms'))
-SCRATCH = pathlib.Path(os.environ.get('M2_BUILD', TOP / 'build/m2src')) / 'console'
+SCRATCH = pathlib.Path(os.environ.get('M2_BUILD', TOP / 'build/m2fixed')) / 'console'
 SERVER = os.environ.get('BEEBIUM_SERVER')
 PROMPT = '->'
 SECONDS = 900  # for one command: a large module takes a minute and a half

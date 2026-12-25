@@ -1,10 +1,14 @@
-# Panos 1.40 in Modula-2
+# Panos in Modula-2, with fixes
 
-A reconstruction of the source of Acorn's Panos 1.40, the operating system of the 32016 second processor. Acorn's own Modula-2 compiler, assembler and linker, running inside Panos, turn it back into Panos.
+Acorn's Panos 1.40, the operating system of the 32016 second processor, with its faults being fixed. Programs that were compiled for Acorn's Panos must go on working.
 
-**The Panos that it makes works.** It starts in Beebium in place of Acorn's, answers commands in the same way, and runs Acorn's compiler and assembler.
+**The canonical source is [panos-modula2](https://github.com/drdpj/panos-modula2)**, a replica in which nothing is repaired. This repository began as a copy of it, with its history. The tag `replica` is where the two part, so `git diff replica` shows everything that is different here.
 
-It is a replica. **Nothing is repaired**: Acorn's faults are kept, and are marked `FAULT:` at the place where they are. Each has [an issue here](https://github.com/drdpj/panos-modula2/labels/acorn-fault), with the label `acorn-fault`. If you find something that this Panos does and Acorn's doesn't, that is a mistake of ours, and we would like to know.
+**No fault is fixed yet.** [FIXES.md](FIXES.md) has the order they will be done in, what must not change, and how to add a fix.
+
+- **A fault of Acorn's** has its issue [in the canonical repository](https://github.com/drdpj/panos-modula2/labels/acorn-fault), and is still marked `FAULT:` here until it is fixed.
+- **A mistake in the replica** is corrected there, and then merged into this one.
+- **A mistake in a fix** belongs in the issues here.
 
 ## Building it
 
@@ -25,9 +29,9 @@ That compiles 47 modules, assembles 10 files and links them. It takes about 36 m
 
 `Build-cmd` is that command file, and `PanData-lnk` is the linker's list of files. `make_disc.py` writes both. The linker gives one warning, that `MOD2_DATA` isn't used. That is right: `asm/MOD2_DATA.asm` says what it is for.
 
-## How far it is
+## How far the replica is
 
-All 56 modules are written: 47 in Modula-2 and 9 in assembler (which has a tenth file, that isn't a module). [STATUS.md](STATUS.md) lists them. In the linked program, all the tables, links and data are the same as in Acorn's. What differs is the code of ten modules, in 49 of the 921 procedures in Modula-2.
+This is about the source that the fixes start from. All 56 modules are written: 47 in Modula-2 and 9 in assembler (which has a tenth file, that isn't a module). [STATUS.md](STATUS.md) lists them. In the linked program, all the tables, links and data are the same as in Acorn's. What differs is the code of ten modules, in 49 of the 921 procedures in Modula-2.
 
 - **Where a procedure isn't the same**, it is nearly always the size of a branch, or which of the scratch registers R0 to R3 is used. In `File`, from `GetDirEntry` to the end, Acorn's compiler no longer remembered what was in those, and ours does. The compiler is a likely reason (see below).
 - **The names of most local variables are ours**, as the program doesn't have them.

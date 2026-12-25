@@ -25,7 +25,7 @@ import acorn_panos
 import quick_panos
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
-BUILD = pathlib.Path(os.environ.get('M2_BUILD', HERE.parent / 'build' / 'm2src'))
+BUILD = pathlib.Path(os.environ.get('M2_BUILD', HERE.parent / 'build' / 'm2fixed'))
 QUICK = bool(os.environ.get('M2_QUICK'))
 PLACE = BUILD / ('quick' if QUICK else 'acorn')
 OUT = PLACE / 'aof'

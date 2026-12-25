@@ -1,0 +1,48 @@
+# Fixing the faults
+
+The numbers are those of the issues in [panos-modula2](https://github.com/drdpj/panos-modula2/labels/acorn-fault). None is fixed yet.
+
+## What must not change
+
+A compiled program finds Panos's procedures by name when it is loaded, so the code can move. These have to stay as they are:
+
+- the names in `asm/LinkTable.asm`, and how many words of parameters each call takes off the stack
+- the layout of records that programs share with Panos
+- results that programs already rely on
+
+The definition modules don't settle what programs do. Look at the compiled ones too.
+
+## The order
+
+| | Issues |
+|---|---|
+| 1. Damaged memory, hangs and stops | 62, 59, 75, 28, 44, 35, 70, 66, 80, 79, 48, 37, 76, 31, 74, 3, 24, 58, 72 |
+| 2. Wrong data or behaviour | 32, 33, 34, 36, 78, 54, 85, 86, 87, 40, 45, 46, 47, 65, 69, 71, 73, 5, 27, 30, 38, 53, 56, 57, 81 |
+| 3. Leaks, messages and rare cases | 4, 7 to 12, 14 to 17, 19 to 23, 25, 26, 41, 42, 43, 49 to 52, 55, 60, 61, 64, 68, 77 |
+| 4. Could break programs | 1, 2, 6, 13, 18, 29, 39, 67, 82, 83 |
+| No visible effect | 63, 84, 88 |
+
+## Known traps
+
+- **82 and 83.** Don't only raise the number of words in `LinkTable`. For `XInitDirRead`, Acorn's own utilities push 7 words, but other compiled programs push 6. The missing word should be passed on, while the call still takes 6 off the stack. 83 needs the same, with 3.
+- **2, 6, 13 and 18** should stay as they are. A fix would refuse command lines, numbers or key strings that are accepted today.
+- **1, 29 and 39** turn something that succeeds now into an error, so they need trying with real programs first.
+- **85, 86 and 87** belong together. In 86, the branch after the answer has to be turned round too.
+- **Acorn's Panos 1.42** has fixes for 79, 86 and 87, and for the overwriting in 80.
+
+## Adding a fix
+
+1. One commit for each issue, or for a group that can't be separated.
+2. Name the issue as `drdpj/panos-modula2#62`, **without** "fixes" or "closes" in front. Those words would close the issue there, where the fault is kept on purpose.
+3. Replace the `FAULT:` comment with `FIXED:`, the issue's number, and what is different now.
+4. Try the case from the issue in Beebium, on Acorn's Panos and on this one. Then run some of Acorn's own programs on this one.
+5. Move the number to a list of what is done, here.
+
+## Taking corrections from the replica
+
+```sh
+git fetch canonical
+git merge canonical/main
+```
+
+In a new clone, first type `git remote add canonical https://github.com/drdpj/panos-modula2.git`.
