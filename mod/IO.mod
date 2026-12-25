@@ -220,9 +220,8 @@ END StreamByNumber;
 
 (* Finds a stream that isn't in use.
 
-   FAULT: if there is no room for another, this returns the null stream, and not NIL. So the null
-   stream itself is opened, and then reading with nothing selected reads from that. Acorn: 0DDF5
-   *)
+   FIXED (#44): if there is no room for another, this returns NIL, which FindStream looks for. It
+   returned the null stream, which was then opened itself. Acorn: 0DDF5 *)
 PROCEDURE NewStream () : StreamBlockPtr;
 VAR
     i : CARDINAL;
@@ -230,7 +229,7 @@ VAR
     section : SectionPtr;
     found : BOOLEAN;
 BEGIN
-    stream := Null;
+    stream := NIL;
     section := Current^.Sections;
     found := FALSE;
     WHILE (section # NIL) AND NOT found DO

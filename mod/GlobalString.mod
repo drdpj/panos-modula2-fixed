@@ -109,13 +109,13 @@ END Shorten;
 
 (* Puts back the beginning of a name. Returns FALSE if there isn't room for it.
 
-   FAULT: it doesn't check that there is a beginning with the number. A name that begins with a
-   character from 135 up gets one from past the end of the table. Acorn: 0A8AD *)
+   FIXED (#37): a name that begins with a character from 135 up stays as it is, as no beginning
+   has that number. It got one from past the end of the table. Acorn: 0A8AD *)
 PROCEDURE Lengthen (VAR Name : ARRAY OF CHAR) : BOOLEAN;
 VAR
     length : CARDINAL;
 BEGIN
-    IF ORD (Name [0]) >= 128 THEN
+    IF (ORD (Name [0]) >= 128) AND (ORD (Name [0]) < 128 + Beginnings) THEN
         length := LengthC (Name) - 1;
         WITH Prefixes [ORD (Name [0]) - 128 + 1] DO
             IF length + Length > (HIGH (Name) + 1) THEN
