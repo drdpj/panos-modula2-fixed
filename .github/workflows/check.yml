@@ -1,0 +1,60 @@
+# Checks each pull request as it will be when it is merged. It shows that Acorn's compiler can build the source, and
+# not that Panos is right: the tests for that run in Beebium, which needs ROMs and a disc that can't be here.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]  # the description is looked at too
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PANOS_IN_C: 43efddeabd2884123755195041b97618d248c7f3  # v1.2 of drdpj/panos
+  WRANGLER: https://github.com/drdpj/AcornDiskWrangler/releases/download/v1.12.1/acorndiskwrangler-v1.12.1-linux-amd64.deb
+  WRANGLER_SUM: 159beddf2856cbcc2ce7d4c410708414a45821e0d3409aca208dac29fd4f8974
+
+jobs:
+  files:
+    name: Files and description
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 -m compileall -q ci tests tools
+      - name: Look at the files, and at what the pull request says
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: python3 ci/check.py $BASE
+
+  build:
+    name: Build Panos
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: drdpj/panos
+          ref: ${{ env.PANOS_IN_C }}
+          path: panos-in-c
+      - name: Build Panos in C, which runs Acorn's compiler
+        run: sh ci/panos_in_c.sh panos-in-c "$RUNNER_TEMP/run_tool"
+      - name: Get AcornDiskWrangler
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/wrangler.deb" "$WRANGLER"
+          echo "$WRANGLER_SUM  $RUNNER_TEMP/wrangler.deb" | sha256sum -c
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends "$RUNNER_TEMP/wrangler.deb"
+      - name: Compile, assemble and link Panos
+        run: |
+          export RUN_TOOL="$RUNNER_TEMP/run_tool" ACORNDW="$(command -v acorndw)"
+          python3 ci/build.py "$RUNNER_TEMP/built"

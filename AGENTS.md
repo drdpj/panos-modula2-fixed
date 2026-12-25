@@ -25,6 +25,7 @@ Read these first:
 | `acorn/` | Acorn's compiler, linker and assembler. Don't change them |
 | `tools/` | Python programs that compile, link and compare |
 | `tests/` | The tests of the fixes |
+| `ci/` | What GitHub checks for each pull request |
 
 ## Commands
 
@@ -58,6 +59,17 @@ python tests/programs.py         # checks that Acorn's own programs do the same 
 6. If you learnt something that the next person should know, add it to the traps in FIXES.md.
 7. Make a pull request for each issue, or for one group that belongs together. It says `Fixes #62`, and what was run. Never write "fixes" or "closes" before an issue of the canonical repository, such as `drdpj/panos-modula2#62`: GitHub would then close it there.
 8. Don't merge it yourself, unless you were asked to.
+
+## What GitHub checks
+
+Each pull request, merged with `main`, has to pass two checks before it can be merged:
+
+- **Build Panos**: Acorn's compiler and linker can build it. They run in [Panos in C](https://github.com/drdpj/panos). This finds fixes that merge without a conflict but don't work together. **It says nothing about whether a fix is right**, so the tests in Beebium are still yours to run.
+- **Files and description**: there are no disc images or paths from somebody's machine, and the issues after "Fixes" are those that the source marks as `FIXED (#62)`.
+
+`python ci/check.py main` does the second one here. `python ci/build.py FOLDER` does the first, with `RUN_TOOL` and `ACORNDW` set.
+
+When `main` has changed, a pull request has to be brought up to date before it can be merged. If the change is in the same modules, run the tests in Beebium again too.
 
 ## Traps in the language and the tools
 
