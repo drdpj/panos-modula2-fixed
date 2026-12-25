@@ -269,22 +269,26 @@ END DeclarePanosData;
 
 (* Finds a module that a program has named, or makes one.
 
-   FAULT: it doesn't look whether the name fits in the buffer, which has room for 255 characters.
-   Acorn: 03674 *)
+   FIXED (#48): a name of more than 255 characters is an error. It didn't fit in the buffer, and
+   overwrote the stack. Acorn: 03674 *)
 PROCEDURE FindOrMakeModule (VAR name : ARRAY OF CHAR; length : CARDINAL; VAR module : ModuleListP)
     : INTEGER;
 VAR
     text : ByteString;
     result : INTEGER;
 BEGIN
-    MakeName (name, length, text);
-    IF FindModule (ProgramModules, ADR (text [0]), module) THEN
-        result := 0
+    IF length > 255 THEN (* the length has to fit in a byte *)
+        result := BadNameError
     ELSE
-        result := NewModule (name, length, module);
-        IF result >= 0 THEN
-            module^.Next := ProgramModules;
-            ProgramModules := module
+        MakeName (name, length, text);
+        IF FindModule (ProgramModules, ADR (text [0]), module) THEN
+            result := 0
+        ELSE
+            result := NewModule (name, length, module);
+            IF result >= 0 THEN
+                module^.Next := ProgramModules;
+                ProgramModules := module
+            END
         END
     END;
     RETURN result
