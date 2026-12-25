@@ -8,9 +8,8 @@ folder=$(mktemp -d)
 files=$(ls "$source"/tests/*.c "$source"/panos/*.c "$source"/cpu/*.c "$source"/programs/*.c "$source"/io/*.c \
     "$source"/system/*.c "$source"/disc/*.c "$source"/native/*.c \
     | grep -v -e /tests/host.c -e /system/compiler.c -e /native/arm_ -e /native/a64_ -e /native/x86_start)
-for file in $files "$source/tests/disc/image.c" "$source/tests/programs/run_tool.c" "$source/tests/programs/no_native.c"
-do
-    echo "$file"
-done | xargs -P "$(nproc)" -I{} sh -c 'gcc -std=c11 -O2 -c "$1" -o "$2/$(basename "$1").o"' _ {} "$folder"
+# Its compile.py gives some procedures other names, which the stand-ins in tests/ need
+python3 "$source/compile.py" "$folder" "-std=c11 -O2" $files "$source/tests/disc/image.c" \
+    "$source/tests/programs/run_tool.c" "$source/tests/programs/no_native.c"
 gcc -o "$output" "$folder"/*.o
 rm -r "$folder"
