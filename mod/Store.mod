@@ -724,11 +724,9 @@ END FindSplit;
 (* Gives back the end of a block, from "split". If that is too small to be a block, and the next
    block is in use, nothing changes, but it is not an error.
 
-   FAULT: when the next block is free, it moves down to "split". The free block before it should
-       be
-   told that in Info, but it is Next that is set. So any used blocks between the two drop out of
-   the heap, and can be allocated again while they are in use. The free chain keeps the old
-   address. Acorn: 02616 *)
+   FIXED (#62): when the next block is free, it moves down to "split". The free block before it is
+   now told that in NextFree. It was Next that was set, so any used blocks between the two dropped
+   out of the heap, and could be allocated again while they were in use. Acorn: 02616 *)
 PROCEDURE DeallocateEnd (address, split : ADDRESS; system : BOOLEAN) : INTEGER;
 VAR
     rest : HeaderPtr;
@@ -755,7 +753,7 @@ BEGIN
                 rest := split;
                 header := next^;
                 rest^ := header;
-                freeBefore^.Next := rest;
+                freeBefore^.NextFree := rest;
                 block^.Next := rest;
                 IF rest^.Next = NIL THEN
                     CurrentHeapEnd := ADDRESS (rest) + HeaderSize

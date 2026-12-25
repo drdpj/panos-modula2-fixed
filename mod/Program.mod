@@ -326,7 +326,7 @@ VAR
        either kind. Without one, tries first for "name-cmd" and then for "name-rif", and believes
        them. Returns false if there is no such file.
 
-       FAULT: an error is taken from "error", which the caller hasn't set. So this can fail
+       FIXED (#59): "error" is now cleared first. The caller hasn't set it, so this could fail
        without running anything.
        Acorn: 10F3E *)
     PROCEDURE RunIfFound (file : ARRAY OF CHAR; VAR error : INTEGER; VAR ended : INTEGER) :
@@ -354,6 +354,7 @@ VAR
         END IsFile;
 
     BEGIN
+        error := 0;
         IF HasExtension (file, extension) THEN
             IF IsFile (file, "", full, information) THEN
                 error := FindInput (full);
