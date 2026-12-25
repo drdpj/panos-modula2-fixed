@@ -15,8 +15,8 @@ FROM Exceptions IMPORT RAISEC, ArrayIndexOutOfRange;
 FROM Storage IMPORT ALLOCATE, DEALLOCATE;
 FROM CharCodes IMPORT CapitalCh;
 
-(* FAULT: it doesn't check that there was room. With the heap full, the string is cleared at NIL,
-   which is the start of memory.
+(* FIXED (#75): with the heap full this returns NIL, and so do the procedures below that make a
+   string, also if they are given NIL. The string was written at NIL, which is the start of memory.
    Acorn: 0174C *)
 PROCEDURE New(n: CARDINAL): String;
 (*  allocate a string of length 'l' terminated with 0C *)
@@ -24,10 +24,12 @@ VAR  s: String;
 BEGIN
     INC(n);
     ALLOCATE(s,n);
-    REPEAT
-      DEC(n);
-      s^[n]:= 0C;
-    UNTIL n=0;
+    IF s # NIL THEN
+        REPEAT
+          DEC(n);
+          s^[n]:= 0C;
+        UNTIL n=0;
+    END (* if *);
     RETURN s;
 END New;
 
@@ -91,7 +93,9 @@ BEGIN
     IF l # 0 THEN
         DEC(l)
     END (* if *);
-    CopyXX(String(ADR(from)), to, l, l);
+    IF to # NIL THEN
+        CopyXX(String(ADR(from)), to, l, l);
+    END (* if *);
     RETURN to;
 END CopyCS;
 
@@ -105,12 +109,17 @@ END CopySC;
 PROCEDURE CopySS(from: String): String;
 VAR  l: CARDINAL;  to: String;
 BEGIN
+    IF from = NIL THEN
+        RETURN NIL;
+    END (* if *);
     l:= LengthS(from);
     to:= New(l);
     IF l # 0 THEN
         DEC(l);
     END (* if *);
-    CopyXX(from, to, l, l);
+    IF to # NIL THEN
+        CopyXX(from, to, l, l);
+    END (* if *);
     RETURN to;
 END CopySS;
 
@@ -120,6 +129,9 @@ VAR  lHead, lTail, lTo: CARDINAL;  i: CARDINAL;  to: String;
 BEGIN
 (*  generic procedures for ConcatSS, ConcatCS, ConcatSC *)
 (*  cannot use LengthS, since original C array may not be null terminated *)
+    IF (head = NIL) OR (tail = NIL) THEN
+        RETURN NIL;
+    END (* if *);
     lHead := 0; lTail := 0;
     WHILE (lHead <= hHead) AND (head^[lHead] # 0C) DO
         INC(lHead)
@@ -130,9 +142,11 @@ BEGIN
 
     lTo := lHead + lTail;
     to:= New(lTo);
-    i:= 0;
-    WHILE i < lHead DO to^[i]:= head^[i];      INC(i) END;
-    WHILE i < lTo DO to^[i]:= tail^[i-lHead];  INC(i) END;
+    IF to # NIL THEN
+        i:= 0;
+        WHILE i < lHead DO to^[i]:= head^[i];      INC(i) END;
+        WHILE i < lTo DO to^[i]:= tail^[i-lHead];  INC(i) END;
+    END (* if *);
     RETURN to;
 END ConcatXX;
 
@@ -154,40 +168,46 @@ BEGIN
     RETURN ConcatXX(head, String(ADR(tail)), MAXCARD, HIGH(tail));
 END ConcatSC;
 
-(* Acorn: 01928 *)
+(* FIXED (#75): this doesn't use the heap, so that it also works when that is full. If to=tail it
+   made a copy of the tail there. Acorn: 01928 *)
 PROCEDURE ConcatCC(head, tail: ARRAY OF CHAR; VAR to: ARRAY OF CHAR);
-VAR i, j, highTail: CARDINAL;
-    tailCopy: String;
-    copied: BOOLEAN;
+VAR i, j: CARDINAL;
 BEGIN
 (*  care needed, since to=head or to=tail is ok but compiler
     might optimise to call by reference
 *)
+    j := LengthC(head);
     IF ADR(tail) = ADR(to) THEN   (* same array (call by reference) *)
-        tailCopy := CopyCS(tail); highTail := MAXCARD; copied := TRUE;
-    ELSE
-        tailCopy := String(ADR(tail)); highTail := HIGH(tail); copied := FALSE;
-    END (* if *);
-    IF ADR(head) # ADR(to) THEN
-        CopyCC(head, to);
-    END (* if *);
-
-    i := 0; j := LengthC(head);
-    WHILE (i <= highTail) AND (tailCopy^[i] # 0C) DO
-        IF (i+j) > HIGH(to) THEN
+        i := LengthC(tail);
+        IF i+j > HIGH(to)+1 THEN
             RAISEC(ArrayIndexOutOfRange);
-        ELSE
-            to[i+j] := tailCopy^[i];
+        ELSIF i+j <= HIGH(to) THEN
+            to[i+j] := 0C;
         END (* if *);
-        INC(i);
-    END (* while *);
-    IF i+j <= HIGH(to) THEN
-        to[i+j] := 0C;
+        WHILE i # 0 DO   (* from the end, since the two places overlap *)
+            DEC(i);
+            to[i+j] := to[i];
+        END (* while *);
+        IF ADR(head) # ADR(to) THEN
+            WHILE i < j DO to[i] := head[i];  INC(i) END;
+        END (* if *);
+    ELSE
+        IF ADR(head) # ADR(to) THEN
+            CopyCC(head, to);
+        END (* if *);
+        i := 0;
+        WHILE (i <= HIGH(tail)) AND (tail[i] # 0C) DO
+            IF (i+j) > HIGH(to) THEN
+                RAISEC(ArrayIndexOutOfRange);
+            ELSE
+                to[i+j] := tail[i];
+            END (* if *);
+            INC(i);
+        END (* while *);
+        IF i+j <= HIGH(to) THEN
+            to[i+j] := 0C;
+        END (* if *);
     END (* if *);
-
-    IF copied THEN
-      Dispose(tailCopy);
-    END;
 END ConcatCC;
 
 (* *** comparison and equality primitives *** *)
@@ -355,11 +375,17 @@ PROCEDURE ExtractSS(from: String;  lwb, upb: CARDINAL): String;
 VAR j: CARDINAL;
     to: String;
 BEGIN
+    IF from = NIL THEN
+        RETURN NIL;
+    END (* if *);
     j:=0;
     IF lwb < upb THEN
         to := New(upb-lwb);
     ELSE
         to := New(0);
+    END (* if *);
+    IF to = NIL THEN
+        RETURN NIL;
     END (* if *);
     WHILE (lwb < upb) DO
         to^[j]:= from^[lwb];  INC(j);  INC(lwb);

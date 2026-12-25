@@ -10,7 +10,6 @@ one that link.py made. The rest is as for m2.py."""
 import concurrent.futures
 import os
 import pathlib
-import re
 import shutil
 import sys
 import tempfile
@@ -27,7 +26,9 @@ OURS = m2.PLACE / 'PanData'
 PROGRAM = m2.PLACE / 'faults-rif'
 FOLDER = '$.t'
 MACHINES = int(os.environ.get('MACHINES', 6))  # that run at once
+LINES = 8  # to show of what a case wrote: a Panic can write hundreds
 NO_CHANGE = '0 changed after'
+LOW = '0 changed at the start of memory'
 EXPECTED = {
     62: ['top 0', 'apart 1', 'second 0', 'third 0'],
     44: ['all 1', 'same stream twice 0, then F0303E06'],
@@ -42,6 +43,11 @@ EXPECTED = {
     37: ['set 1', 'same name 1'],
     31: ['none 0', 'three 0, four 1'],
     59: ['$ .echo hello', 'hello', "[[[ End of command file 'adfs::0.$.t.hi-cmd' ]]]"],
+    75: [f'file 0, null 1, {LOW}'],
+    175: [f'some fail 1, some work 1, 0 wrong, {LOW}'],
+    275: [f'some fail 1, some work 1, 0 wrong, {LOW}'],
+    28: [f'files 1, some fail 1, some work 1, 0 wrong, {LOW}'],
+    128: [f'files 1, some fail 1, some work 1, 0 wrong, {LOW}'],
 }
 
 
@@ -59,6 +65,12 @@ def start(image, panos):
 def commands(image, *given):
     first = ['set date 17-Feb-86 11:00', f'.swd adfs::0.{FOLDER}']
     return acorn_panos.run(image, first + list(given))[len(first) :]
+
+
+def ordinary_machine():
+    """One with 1 MB. Beebium's console looks for this variable too, so it has to go."""
+    acorn_panos.SERVER = None
+    os.environ.pop('BEEBIUM_SERVER', None)
 
 
 def build():
@@ -91,10 +103,10 @@ def try_case(panos, case):
 
 
 def main(cases):
-    acorn_panos.SERVER = None
+    ordinary_machine()
     acorn_panos.SECONDS = 150
     build()
-    acorn_panos.SECONDS = 40
+    acorn_panos.SECONDS = 60
     cases = [int(c) for c in cases] or list(EXPECTED)
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(MACHINES) as pool:
@@ -105,7 +117,8 @@ def main(cases):
             bad += not good
             print(f"== {case}: {'right' if good else 'WRONG'}")
             for name, text in (("Acorn's", theirs), ('ours', ours)):
-                print(f'{name:>8}: ' + re.sub(r'\n', '\n' + ' ' * 10, text or '(nothing)'))
+                lines = text.splitlines()[:LINES] or ['(nothing)']
+                print(f'{name:>8}: ' + ('\n' + ' ' * 10).join(lines))
     return bad
 
 

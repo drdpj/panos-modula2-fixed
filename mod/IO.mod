@@ -344,10 +344,14 @@ BEGIN
     RETURN 0
 END AddDevice;
 
-(* What a stream does whose device has been removed. Acorn: 0DFD1 *)
+(* What a stream does whose device has been removed. Its name isn't known if there was no room for
+   that. Acorn: 0DFD1 *)
 PROCEDURE DeviceGone (stream : StreamBlockPtr; operation : StreamOperation; argument : WORD) :
     INTEGER;
 BEGIN
+    IF stream^.ObjectName.Length = 0 THEN
+        RETURN ErrorCode (IOFacility, 19, "")
+    END;
     RETURN ErrorCode (IOFacility, 19, stream^.ObjectName.Data^)
 END DeviceGone;
 
@@ -393,7 +397,10 @@ BEGIN
     RETURN RemoveTheDevice (DName, TRUE)
 END RemoveDevice;
 
-(* Opens a stream, or finds one of those that have a name of their own. Acorn: 0E089 *)
+(* Opens a stream, or finds one of those that have a name of their own.
+
+   FIXED (#75): if the heap has no room for the stream's name, it is opened without. The name was
+   written at the start of memory. Acorn: 0E089 *)
 PROCEDURE FindStream (name : ARRAY OF CHAR; mode : OpenType) : INTEGER;
 VAR
     stream : StreamBlockPtr;
@@ -423,7 +430,11 @@ BEGIN
                 ConcatCC (whole, path, whole);
                 WITH stream^ DO
                     ObjectName.Data := CopyCS (whole);
-                    ObjectName.Length := LengthC (whole)
+                    IF ObjectName.Data = NIL THEN
+                        ObjectName.Length := 0
+                    ELSE
+                        ObjectName.Length := LengthC (whole)
+                    END
                 END;
                 WITH request DO
                     Mode := mode;

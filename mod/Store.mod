@@ -634,8 +634,8 @@ END SystemDeallocate;
 
 (* Gives back the blocks of the current environment that have a tag.
 
-   FAULT: a tag of Panos's own is compared with the highest tag of the program, which is the
-   wrong limit.
+   FIXED (#61): a tag of Panos's own is compared with the highest of those. It was compared with
+   the highest tag of the program, so that most blocks with such a tag were never given back.
    Acorn: 024F2 *)
 PROCEDURE DeallocateTagged (tag : CARDINAL; system : BOOLEAN) : INTEGER;
 VAR
@@ -643,7 +643,7 @@ VAR
     before : HeaderPtr;
     freeBefore : HeaderPtr;
 BEGIN
-    IF tag > LastTag THEN
+    IF system AND (tag > LastSystemTag) OR NOT system AND (tag > LastTag) THEN
         RETURN StoreError (3)
     END;
     IF tag = 0 THEN

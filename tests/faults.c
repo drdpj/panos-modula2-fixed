@@ -22,6 +22,15 @@ extern int DeclareData() asm;
 extern int CallRunOrObey() asm;
 extern int Replace() asm;
 extern int IsWild() asm;
+extern int SReadByte() asm;
+extern int DecodeInit() asm;
+extern int DecodeEnd() asm;
+extern int GetStringArg() asm;
+extern int Substitute() asm;
+extern int InitDirRead() asm;
+extern int EndDirRead() asm;
+extern int InterpretString() asm;
+extern int GetStoreInformation() asm;
 
 #define GUARD 0x55
 
@@ -72,6 +81,128 @@ int make(name, n) char *name; int n;
     if (s < 0) return s;
     SBlockWrite(&done, s, n, area);
     return s;
+}
+
+#define LOW 300                                 /* bytes at the start of memory to look at */
+#define BITS 300
+
+int whole, bits[BITS], used;
+char low[LOW];
+
+/* takes all of the heap but for n bytes, and remembers what is at the start of memory */
+leave(n) int n;
+{
+    int i, size;
+    char *start;
+    size = Allocate(&whole, -16000000);
+    for (used = 0; used < BITS && Allocate(&bits[used], 12) >= 0; used++) ;
+    if (n != 0) DeallocateTop(whole, whole + size - n);
+    start = 0;
+    for (i = 0; i < LOW; i++) low[i] = start[i];
+}
+
+/* gives back the heap. Returns how many bytes at the start of memory have changed */
+int restore()
+{
+    int i, count;
+    char *start;
+    start = 0;
+    count = 0;
+    for (i = 0; i < LOW; i++) if (low[i] != start[i]) count++;
+    for (i = 0; i < used; i++) Deallocate(bits[i]);
+    Deallocate(whole);
+    return count;
+}
+
+/* how much of the heap is free */
+int room()
+{
+    int information[6];
+    GetStoreInformation(information);
+    return information[2];
+}
+
+full_stream()                                   /* 75 */
+{
+    int file, null, count;
+    leave(0);
+    file = FindInput("adfs::0.$.t.hi-cmd", 18); /* this needs a buffer, so it can't be opened */
+    null = FindOutput("null:", 5);
+    if (null >= 0) null = SWriteByte(null, 'x');
+    count = restore();
+    printf("file %d, null %d, %d changed at the start of memory\n", file >= 0, null >= 0, count);
+}
+
+/* the next three try with more and more of the heap, so that each allocation is the one that fails */
+
+full_arguments()                                /* 175 */
+{
+    int n, r, args, good, failed, wrong, count, len;
+    char *keys, *text, value[80];
+    keys = "a/a,b/k[some],c/c,list/l";
+    text = "first -b other 12 all the rest";
+    good = failed = wrong = count = 0;
+    for (n = 0; n <= 2000; n += 40) {
+        leave(n);
+        r = DecodeInit(&args, keys, length(keys), text, length(text));
+        if (r < 0) failed++;
+        else {
+            good++;
+            r = GetStringArg(value, 80, &len, "list", 4, 1, args);
+            if (r < 0 || len != 12 || value[0] != 'a' || value[11] != 't') wrong++;
+            DecodeEnd(args);
+        }
+        count += restore();
+    }
+    printf("some fail %d, some work %d, %d wrong, %d changed at the start of memory\n",
+           failed > 0, good > 0, wrong, count);
+}
+
+full_substitute()                               /* 275 */
+{
+    int n, r, args, good, failed, wrong, count, len;
+    char value[80];
+    good = failed = wrong = count = 0;
+    DecodeInit(&args, "a/a,b", 5, "one two", 7);
+    for (n = 0; n <= 400; n += 12) {
+        leave(n);
+        r = Substitute(value, 80, &len, "x <b> y <a>", 11, args);
+        if (r < 0) failed++;
+        else {
+            good++;
+            value[len] = 0;
+            if (len != 11 || value[2] != 't' || value[10] != 'e') wrong++;
+        }
+        count += restore();
+    }
+    printf("some fail %d, some work %d, %d wrong, %d changed at the start of memory\n",
+           failed > 0, good > 0, wrong, count);
+}
+
+full_directory()                                /* 28, and 128 with everything like the DFS */
+{
+    int n, r, handle, good, failed, files, wrong, count, before, round;
+    good = failed = wrong = count = 0;
+    files = InitDirRead(&handle, "adfs::0.$.t", 11, 1, 0, "", 0);
+    EndDirRead(handle);
+    for (round = 0; round < 2; round++) {       /* what Panos keeps the first time isn't lost */
+        before = room();
+        for (n = 0; n <= 1200; n += 80) {
+            leave(n);
+            r = InitDirRead(&handle, "adfs::0.$.t", 11, 1, 0, "", 0);
+            if (r < 0) failed++;
+            else {
+                good++;
+                if (r != files) wrong++;
+                EndDirRead(handle);
+            }
+            count += restore();
+        }
+    }
+    printf("files %d, some fail %d, some work %d, %d wrong, %d changed at the start of memory\n",
+           files > 0, failed > 0, good > 0, wrong, count);
+    n = before - room();
+    if (n >= 64) printf("%d bytes lost\n", n);  /* the texts of errors change by a few */
 }
 
 heap_top()                                      /* 62 */
@@ -241,6 +372,11 @@ main(argc, argv) int argc; char *argv[];
     case 37: global_name(); break;
     case 31: no_count(); break;
     case 59: try_obey(); break;
+    case 75: full_stream(); break;
+    case 175: full_arguments(); break;
+    case 275: full_substitute(); break;
+    case 28: full_directory(); break;
+    case 128: InterpretString(".compatible", 11); full_directory(); break;
     }
     printf("done %d\n", n);
 }
