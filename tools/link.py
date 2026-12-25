@@ -7,7 +7,6 @@ import shutil
 import sys
 import tempfile
 
-import acorn
 import m2
 from m2 import FOLDER, HERE, LIBRARY, OUT, SHORT, disc, put
 from order import folder_of, in_link_order, link_list
@@ -47,6 +46,8 @@ def link(ready):
 
 def compare():
     """Says how each part of our program differs from Acorn's."""
+    import acorn  # this needs Beebium, which linking doesn't
+
     ours, theirs = Rif(IMAGE.read_bytes()), acorn.image()
     for key, value in theirs.h.items():
         if ours.h[key] != value:
