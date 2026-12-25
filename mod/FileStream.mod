@@ -441,9 +441,9 @@ VAR
 
     (* The stream's parameter is the length, and then how much was read.
 
-       FAULT: the place in the buffer can be past the bytes that were read, after writing to an
-       update stream or moving past the end of a small file. Then the count is negative, and
-       memory is copied without end.
+       FIXED (#35): the place in the buffer can be past the bytes that were read, after writing to
+       an update stream or moving past the end of a small file. Then nothing is copied from the
+       buffer. The count was negative, and memory was copied without end.
 
        FAULT: for a stream that is only for output, the count of what was done stays at what was
        asked for.
@@ -462,7 +462,9 @@ VAR
         END;
         wanted := CARDINAL (stream^.Param);
         WITH stream^.Buffer DO
-            IF ValidBytes < Index + wanted THEN
+            IF Index >= ValidBytes THEN (* nothing is left in the buffer *)
+                buffered := 0
+            ELSIF ValidBytes < Index + wanted THEN
                 buffered := ValidBytes - Index
             ELSE
                 buffered := wanted
