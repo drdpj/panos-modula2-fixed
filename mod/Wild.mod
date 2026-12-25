@@ -97,7 +97,17 @@ BEGIN
             RETURN 0
         END
     END;
-    match.Matched := (j = length) OR (CARDINAL (j) = length - 1) AND (wild [j] = "*");
+    IF j = length THEN
+        match.Matched := TRUE
+    ELSIF (j = length - 1) AND (wild [j] = "*") THEN (* a last * that stands for nothing *)
+        INC (match.Stars);
+        match.InPattern [match.Stars] := j;
+        match.InName [match.Stars] := nameLength;
+        match.Length [match.Stars] := 0;
+        match.Matched := TRUE
+    ELSE
+        match.Matched := FALSE
+    END;
     RETURN 0
 END Compare;
 
@@ -131,12 +141,12 @@ END XMatch;
 (* Makes a new name from one that matches the old pattern: what each '*' and '?' stood for is put
    in the new pattern. So "*-old", "Hello-old" and "*-new" make "Hello-new".
 
-   FAULT: if the new name just fits, a zero byte is written after the end of the array.
+   FIXED (#79): if the new name just fits, no zero byte is written after the end of the array.
 
-   FAULT: if a '*' at the end of the old pattern stands for nothing, the length is one too many,
-   as no record was made of that '*'.
+   FIXED (#80): if a '*' at the end of the old pattern stands for nothing, Compare now makes a
+   record of it. Without that the length was one too many, and memory could be overwritten.
 
-   FAULT: a '?' after a '*' gets the wrong character, as this looks at the record before the
+   FIXED (#81): a '?' after a '*' gets the right character. This looked at the record before the
    right one.
    Acorn: 166F3 *)
 PROCEDURE Replace (VAR Result : ARRAY OF CHAR; VAR ResultLength : CARDINAL; Old : ARRAY OF CHAR;
@@ -224,15 +234,17 @@ BEGIN
             INC (to)
         END
     END;
-    Result [to] := 0C;
+    IF to <= HIGH (Result) THEN (* there is room for a zero *)
+        Result [to] := 0C
+    END;
     j := 0;
     inName := 0;
     inResult := 0;
     i := 0;
     WHILE i < length DO
         IF Old [i] = "*" THEN
-            inName := match.InName [j] + match.Length [j];
-            INC (j)
+            INC (j);
+            inName := match.InName [j] + match.Length [j]
         ELSIF Old [i] = "?" THEN
             found := FindC (Result, "?", inResult);
             Result [inResult] := Name [inName];
