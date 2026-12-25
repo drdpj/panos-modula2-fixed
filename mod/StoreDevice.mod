@@ -279,8 +279,9 @@ BEGIN
     RETURN result
 END Create;
 
-(* Deletes a file, or a directory with nothing in it. FAULT: a file that is open is deleted too.
-   Its stream then uses store that may belong to something else. Acorn: 152AF *)
+(* Deletes a file, or a directory with nothing in it. FIXED (#66): it is an error if the file is
+   open. It was deleted too, and its stream then used store that could belong to something else.
+   Acorn: 152AF *)
 PROCEDURE Delete (directory : FilePtr; name : ARRAY OF CHAR) : INTEGER;
 VAR
     file : FilePtr;
@@ -299,6 +300,9 @@ BEGIN
     result := CheckAttributes (file, {3});
     IF result < 0 THEN
         RETURN result
+    END;
+    IF IsOpen (file) THEN
+        RETURN FileErrorAbout (FileIsOpen, name)
     END;
     IF (file^.Contents # NIL) AND (file^.Contents # Root) THEN
         RETURN FileErrorAbout (DirectoryNotEmpty, name)
