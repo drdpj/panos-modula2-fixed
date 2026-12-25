@@ -3,7 +3,7 @@ IMPLEMENTATION MODULE File;
 (* Files, whatever device they are on, and directories.
    This is module 21 of Panos 1.40. *)
 
-FROM SYSTEM IMPORT ADDRESS, ADR, WORD;
+FROM SYSTEM IMPORT ADDRESS, ADR, MAXCARD, WORD;
 FROM Error IMPORT ErrorCode, Facility, FileFacilityErrors, NoRoomForResult;
 FROM Failures IMPORT Panic;
 FROM GlobalString IMPORT GetGlobalString, GetGlobalStringName;
@@ -2032,13 +2032,16 @@ BEGIN
     RETURN result
 END FileReplace;
 
-(* Is this a name with '*', '?' or "..." in it? FAULT: if the count is 0, there is no last
-   character, and this goes on until it finds a zero byte. Acorn: 06D21 *)
+(* Is this a name with '*', '?' or "..." in it? FIXED (#31): with a count of 0 it isn't.
+   There is no last character then, and this went on until it found a zero byte. Acorn: 06D21 *)
 PROCEDURE IsWild(filename: ARRAY OF CHAR): BOOLEAN;
 VAR
     i : CARDINAL;
     ch : CHAR;
 BEGIN
+    IF HIGH (filename) = MAXCARD THEN (* it has no characters *)
+        RETURN FALSE
+    END;
     i := 0;
     WHILE i <= HIGH (filename) DO
         ch := filename [i];

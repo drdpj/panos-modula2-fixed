@@ -279,8 +279,9 @@ BEGIN
     RETURN result
 END Create;
 
-(* Deletes a file, or a directory with nothing in it. FAULT: a file that is open is deleted too.
-   Its stream then uses store that may belong to something else. Acorn: 152AF *)
+(* Deletes a file, or a directory with nothing in it. FIXED (#66): it is an error if the file is
+   open. It was deleted too, and its stream then used store that could belong to something else.
+   Acorn: 152AF *)
 PROCEDURE Delete (directory : FilePtr; name : ARRAY OF CHAR) : INTEGER;
 VAR
     file : FilePtr;
@@ -299,6 +300,9 @@ BEGIN
     result := CheckAttributes (file, {3});
     IF result < 0 THEN
         RETURN result
+    END;
+    IF IsOpen (file) THEN
+        RETURN FileErrorAbout (FileIsOpen, name)
     END;
     IF (file^.Contents # NIL) AND (file^.Contents # Root) THEN
         RETURN FileErrorAbout (DirectoryNotEmpty, name)
@@ -574,9 +578,9 @@ BEGIN
     RETURN 0
 END WholePath;
 
-(* FAULT: a file that is still being written is loaded a whole extent at a time, but the check
-   for room uses its length when it was last closed. So memory after the buffer can be
-   overwritten.
+(* FIXED (#70): of a file that is still being written, only what was there when it was last closed
+   is loaded, as the check for room uses that length. It was loaded a whole extent at a time, so
+   memory after the buffer could be overwritten.
 
    FAULT: a directory can be renamed to a name inside itself, and is then lost.
 
@@ -596,8 +600,8 @@ VAR
     target : String;
     j : CARDINAL;
     extent : ExtentPtr;
-    unused : CARDINAL;
-    unused2 : CARDINAL;
+    left : CARDINAL; (* to load *)
+    part : CARDINAL;
     path : PathName;
     ignored : INTEGER;
     entry : DirEntryPtr;
@@ -656,25 +660,38 @@ BEGIN
             IF result >= 0 THEN
                 extent := OpenFiles [number].File^.Extents;
                 target := String (interface^.Buffer.Data);
-                IF extent = NIL THEN
+                left := OpenFiles [number].Length;
+                IF (extent = NIL) OR (left = 0) THEN
                 ELSIF CARDINAL (target) >= 0FFFF0000H THEN
                     byte.Address := ADR (target^ [0]);
                     REPEAT
                         source := extent^.Data;
-                        FOR i := 0 TO extent^.High DO
+                        IF left > extent^.High + 1 THEN
+                            part := extent^.High + 1
+                        ELSE
+                            part := left
+                        END;
+                        DEC (left, part);
+                        FOR i := 0 TO part - 1 DO
                             byte.Byte := source^ [i];
                             ignored := TKCALL (7, 6, ADR (byte));
                             INC (byte.Address)
                         END;
                         extent := extent^.Next
-                    UNTIL extent = NIL
+                    UNTIL (extent = NIL) OR (left = 0)
                 ELSE
                     j := 0;
                     REPEAT
-                        CopyBytes (extent^.High + 1, extent^.Data, ADR (target^ [j]));
-                        INC (j, extent^.High + 1);
+                        IF left > extent^.High + 1 THEN
+                            part := extent^.High + 1
+                        ELSE
+                            part := left
+                        END;
+                        CopyBytes (part, extent^.Data, ADR (target^ [j]));
+                        INC (j, part);
+                        DEC (left, part);
                         extent := extent^.Next
-                    UNTIL extent = NIL
+                    UNTIL (extent = NIL) OR (left = 0)
                 END;
                 OpenFiles [number].InUse := FALSE
             END

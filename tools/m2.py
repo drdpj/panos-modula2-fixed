@@ -52,7 +52,7 @@ def disc(*arguments):
 def panos(image, commands, folder=FOLDER):
     """Gives Panos some commands in a directory, and returns what it writes for each."""
     path = f'|adfs::0.{FOLDER if folder == LIBRARY else LIBRARY}'
-    start = ['set date 17-Feb-86 11:00', f'set var m2$Path "{path}"', f'.swd adfs::0.{folder}']
+    start = ['set date 17-Feb-86 11:00', f'.set m2$Path "{path}"', f'.swd adfs::0.{folder}']
     return (quick_panos if QUICK else acorn_panos).run(image, start + commands)[len(start) :]
 
 
