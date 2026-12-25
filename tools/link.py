@@ -21,7 +21,7 @@ MAP = OUT.parent / 'PanData.map'
 
 def link(ready):
     names = in_link_order()
-    with tempfile.TemporaryDirectory() as temporary:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         folder = pathlib.Path(temporary)
         image = folder / 'disc.dat'
         shutil.copy(ready, image)

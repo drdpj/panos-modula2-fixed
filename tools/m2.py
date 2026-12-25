@@ -85,7 +85,7 @@ def in_order(definitions):
 
 def put(image, files, folder):
     """Puts texts on a disc, under the first ten characters of their names."""
-    with tempfile.TemporaryDirectory() as temporary:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         paths = []
         for name, text in files.items():
             path = pathlib.Path(temporary) / name[:SHORT]
@@ -148,7 +148,7 @@ def compile_module(name, ready, switches=SWITCHES, source=None, out=None):
     out = out or OUT
     folder = LIBRARY if name in IN_LIBRARY else FOLDER
     marked = re.search(r'Compiled with: "(.*?)"', source)
-    with tempfile.TemporaryDirectory() as temporary:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         image = pathlib.Path(temporary) / 'disc.dat'
         shutil.copy(ready, image)
         put(image, {name: source}, folder + '._mod')
@@ -169,7 +169,7 @@ def assembler_source(name):
 
 def assemble_module(name, ready):
     """Assembles one module. Returns the assembler's complaints, if any."""
-    with tempfile.TemporaryDirectory() as temporary:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         image = pathlib.Path(temporary) / 'disc.dat'
         shutil.copy(ready, image)
         put(

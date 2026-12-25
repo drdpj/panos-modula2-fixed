@@ -4,9 +4,9 @@ Acorn's Panos 1.40, the operating system of the 32016 second processor, with its
 
 **The canonical source is [panos-modula2](https://github.com/drdpj/panos-modula2)**, a replica in which nothing is repaired. This repository began as a copy of it, with its history. The tag `replica` is where the two part, so `git diff replica` shows everything that is different here.
 
-**No fault is fixed yet.** [FIXES.md](FIXES.md) has the order they will be done in, what must not change, and how to add a fix.
+[FIXES.md](FIXES.md) has the order the faults are done in, what must not change, and how to add a fix. [tests/](tests/README.md) tries the fixes beside Acorn's Panos. [AGENTS.md](AGENTS.md) is for anyone who works on this, whether a person or an AI assistant.
 
-- **A fault of Acorn's** has its issue [in the canonical repository](https://github.com/drdpj/panos-modula2/labels/acorn-fault), and is still marked `FAULT:` here until it is fixed.
+- **A fault of Acorn's** has [an issue here](https://github.com/drdpj/panos-modula2-fixed/labels/acorn-fault), which is closed when it is fixed. In the source it is marked `FAULT:` until then, and `FIXED:` after. Issues 1 to 88 have the same numbers in the canonical repository, where they stay open.
 - **A mistake in the replica** is corrected there, and then merged into this one.
 - **A mistake in a fix** belongs in the issues here.
 

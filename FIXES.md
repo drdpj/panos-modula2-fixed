@@ -1,6 +1,6 @@
 # Fixing the faults
 
-The numbers are those of the issues in [panos-modula2](https://github.com/drdpj/panos-modula2/labels/acorn-fault). None is fixed yet.
+The numbers are those of [the issues](https://github.com/drdpj/panos-modula2-fixed/labels/acorn-fault). An issue that is closed is fixed, and `FIXED (#62)` in the source says how. The first 88 have the same numbers in [panos-modula2](https://github.com/drdpj/panos-modula2/labels/acorn-fault), where they stay open.
 
 ## What must not change
 
@@ -26,17 +26,17 @@ The definition modules don't settle what programs do. Look at the compiled ones 
 
 - **82 and 83.** Don't only raise the number of words in `LinkTable`. For `XInitDirRead`, Acorn's own utilities push 7 words, but other compiled programs push 6. The missing word should be passed on, while the call still takes 6 off the stack. 83 needs the same, with 3.
 - **2, 6, 13 and 18** should stay as they are. A fix would refuse command lines, numbers or key strings that are accepted today.
+- **76.** Something in `File` asks `ExtractCC` for one character past the end on purpose. Look at everything that calls it first, or a check there stops programs that work today.
 - **1, 29 and 39** turn something that succeeds now into an error, so they need trying with real programs first.
 - **85, 86 and 87** belong together. In 86, the branch after the answer has to be turned round too.
 - **Acorn's Panos 1.42** has fixes for 79, 86 and 87, and for the overwriting in 80.
 
 ## Adding a fix
 
-1. One commit for each issue, or for a group that can't be separated.
-2. Name the issue as `drdpj/panos-modula2#62`, **without** "fixes" or "closes" in front. Those words would close the issue there, where the fault is kept on purpose.
-3. Replace the `FAULT:` comment with `FIXED:`, the issue's number, and what is different now.
-4. Try the case from the issue in Beebium, on Acorn's Panos and on this one. Then run some of Acorn's own programs on this one.
-5. Move the number to a list of what is done, here.
+1. One branch and one pull request for each issue, or for a group that can't be separated. It says `Fixes #62`, which closes the issue here. **Never put that word before an issue of the canonical repository**, as `drdpj/panos-modula2#62`: it would be closed there, where the fault is kept on purpose.
+2. Change the `FAULT:` comment to `FIXED (#62):`, and say what is different now.
+3. Add a case to [the tests](tests/README.md), and run all of them. They run in Beebium, on Acorn's Panos and on this one.
+4. Say in the pull request what was run, and what it said.
 
 ## Taking corrections from the replica
 

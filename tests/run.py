@@ -1,0 +1,113 @@
+"""run.py [CASE...]: try the faults that are fixed, on Acorn's Panos 1.40 and on ours, both in Beebium.
+
+faults.c does the cases, and is compiled and linked by Acorn's compiler and linker, in Acorn's Panos. Each case then
+has a machine of its own that has just been started, as some of them stop or damage Acorn's Panos. It is an ordinary
+one, with 1 MB. EXPECTED says what ours should write. What Acorn's writes is shown beside it, as it should differ.
+
+HARD_DISC is an image of a hard disc with Panos 1.40, which isn't changed. PANDATA is Acorn's PanData, and ours is the
+one that link.py made. The rest is as for m2.py."""
+
+import concurrent.futures
+import os
+import pathlib
+import re
+import shutil
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / 'tools'))
+import acorn_panos  # noqa: E402
+import m2  # noqa: E402
+
+TOP = HERE.parent.parent
+HARD_DISC = os.environ.get('HARD_DISC', str(TOP / 'decompile/discs/panos-1.40.dat'))
+ACORNS = os.environ.get('PANDATA', str(TOP / 'build/PanData14'))
+OURS = m2.PLACE / 'PanData'
+PROGRAM = m2.PLACE / 'faults-rif'
+FOLDER = '$.t'
+MACHINES = int(os.environ.get('MACHINES', 6))  # that run at once
+NO_CHANGE = '0 changed after'
+EXPECTED = {
+    62: ['top 0', 'apart 1', 'second 0', 'third 0'],
+    44: ['all 1', 'same stream twice 0, then F0303E06'],
+    35: ['read F0303E09, 0 bytes, 0 changed', 'again 9 bytes, xx'],
+    66: ['open 80F0FE16', 'closed 0'],
+    70: [f'open 2, {NO_CHANGE} the buffer', 'no room 80F0FE12', f'closed 1, av, {NO_CHANGE}'],
+    170: [f'long 1, 0 wrong, {NO_CHANGE}'],
+    79: [f'*-a xyz-a *-b: 0, 5, xyz-b, {NO_CHANGE}'] * 2,
+    80: [f'abc* abc xy*: 0, 2, xy, {NO_CHANGE}', f'abc* abcd xy*: 0, 3, xyd, {NO_CHANGE}'],
+    81: [f'*-? ab-c *+?: 0, 4, ab+c, {NO_CHANGE}'],
+    48: ['255 0', '600 F0404E04'],
+    37: ['set 1', 'same name 1'],
+    31: ['none 0', 'three 0, four 1'],
+    59: ['$ .echo hello', 'hello', "[[[ End of command file 'adfs::0.$.t.hi-cmd' ]]]"],
+}
+
+
+def start(image, panos):
+    """Makes a disc that starts this Panos."""
+    shutil.copy(HARD_DISC, image)
+    with tempfile.TemporaryDirectory() as temporary:
+        path = pathlib.Path(temporary) / 'PanosData'
+        shutil.copy(panos, path)
+        m2.disc('put', image, path, '$.PanosLib', '--replace')
+    for part in ('', '._c', '._aof', '._rif', '._cmd'):
+        m2.disc('mkdir', image, FOLDER + part)
+
+
+def commands(image, *given):
+    first = ['set date 17-Feb-86 11:00', f'.swd adfs::0.{FOLDER}']
+    return acorn_panos.run(image, first + list(given))[len(first) :]
+
+
+def build():
+    """Compiles faults.c, if it has changed."""
+    source = HERE / 'faults.c'
+    if PROGRAM.exists() and PROGRAM.stat().st_mtime > source.stat().st_mtime:
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
+        folder = pathlib.Path(temporary)
+        image = folder / 'disc.dat'
+        start(image, ACORNS)
+        shutil.copy(source, folder / 'faults')
+        m2.disc('put', image, folder / 'faults', FOLDER + '._c')
+        said = commands(image, 'cc faults', 'link faults c,pas')
+        print('\n'.join(said))
+        m2.disc('get', image, FOLDER + '._rif.faults', temporary, '--replace')
+        shutil.copy(folder / 'faults', PROGRAM)
+
+
+def try_case(panos, case):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
+        folder = pathlib.Path(temporary)
+        image = folder / 'disc.dat'
+        start(image, panos)
+        shutil.copy(PROGRAM, folder / 'faults')
+        (folder / 'hi').write_bytes(b'$ .echo hello\n')
+        m2.disc('put', image, folder / 'faults', FOLDER + '._rif')
+        m2.disc('put', image, folder / 'hi', FOLDER + '._cmd')
+        return commands(image, f'faults {case}')[0]
+
+
+def main(cases):
+    acorn_panos.SERVER = None
+    acorn_panos.SECONDS = 150
+    build()
+    acorn_panos.SECONDS = 40
+    cases = [int(c) for c in cases] or list(EXPECTED)
+    bad = 0
+    with concurrent.futures.ThreadPoolExecutor(MACHINES) as pool:
+        both = {c: [pool.submit(try_case, p, c) for p in (ACORNS, OURS)] for c in cases}
+        for case, (theirs, ours) in both.items():
+            theirs, ours = theirs.result(), ours.result()
+            good = ours.splitlines() == EXPECTED.get(case, []) + [f'done {case}']
+            bad += not good
+            print(f"== {case}: {'right' if good else 'WRONG'}")
+            for name, text in (("Acorn's", theirs), ('ours', ours)):
+                print(f'{name:>8}: ' + re.sub(r'\n', '\n' + ' ' * 10, text or '(nothing)'))
+    return bad
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
