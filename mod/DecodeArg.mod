@@ -8,7 +8,8 @@ FROM SYSTEM IMPORT ADDRESS, ADR, WORD;
 FROM CharCodes IMPORT CapitalCh;
 FROM Convert IMPORT BooleanToString, CardinalToString, IntegerToString, StringToBoolean,
     StringToCardinal, StringToInteger;
-FROM Error IMPORT ErrorCode, Facility, GetErrorInformation, NoRoomForResult, SetErrorInformation;
+FROM Error IMPORT ErrorCode, Facility, GetErrorInformation, NoRoomForResult,
+    SetErrorInformation, StoreFacilityErrors;
 FROM ErrorOutput IMPORT Line, Start, Text;
 FROM File IMPORT ExpandForPanos, InfoProc, InfoRec, IsWild;
 FROM GlobalString IMPORT GetGlobalString;
@@ -474,6 +475,15 @@ BEGIN
     END
 END New;
 
+(* Remembers the same error if there was no room for a string, which is then NIL. It isn't in
+   Acorn's program: FIXED (#75). The strings were written at the start of memory. *)
+PROCEDURE CheckString (string : String);
+BEGIN
+    IF string = NIL THEN
+        FirstError := ErrorCode (HeapFacility, ORD (NotEnoughFreeStore), "")
+    END
+END CheckString;
+
 (* Acorn: 0EB66 *)
 PROCEDURE Dispose (VAR address : ADDRESS);
 BEGIN
@@ -529,7 +539,8 @@ BEGIN
         IF i <= 255 THEN
             buffer [i] := 0C
         END;
-        word := CopyCS (buffer)
+        word := CopyCS (buffer);
+        CheckString (word)
     ELSE
         word := NIL
     END;
@@ -700,6 +711,10 @@ BEGIN
                 text := ConcatSS (string, keyword.Parsing.Extension);
                 DisposeString (string)
             END;
+            CheckString (text);
+            IF text = NIL THEN
+                RETURN
+            END;
             CopySC (text, buffer);
             DisposeString (text);
             result := ExpandForPanos (buffer, InfoProc (AddFile), ADR (keyword), FALSE);
@@ -714,6 +729,7 @@ BEGIN
                     END
                 END;
                 value.StringValue := CopyCS (buffer);
+                CheckString (value.StringValue);
                 value.Error := result
             END
     |   RestType .. StringType :
@@ -728,9 +744,12 @@ BEGIN
             IF keyword.Type IN ArgumentTypeSet{FileType, RestType, LiteralType, StringType} THEN
                 DisposeString (value.StringValue)
             END;
-            value.StringValue := CopyCS (buffer)
+            value.StringValue := CopyCS (buffer);
+            CheckString (value.StringValue)
         END;
-        AddValue (keyword, value, noFile)
+        IF Ok () THEN
+            AddValue (keyword, value, noFile)
+        END
     END
 END AddFromString;
 
@@ -743,7 +762,10 @@ BEGIN
     keyword := KeywordP (argument);
     value.Error := 0;
     value.StringValue := CopyCS (name);
-    AddValue (keyword^, value, information);
+    CheckString (value.StringValue);
+    IF Ok () THEN
+        AddValue (keyword^, value, information)
+    END;
     RETURN FirstError
 END AddFile;
 
@@ -1054,7 +1076,8 @@ VAR
                                     DEC (end)
                                 END;
                                 text := ExtractSS (Characters, start, end)
-                            END
+                            END;
+                            CheckString (text)
         END TakeText;
 
         (* The word came after a '-'. If it names a keyword, makes that the one for the next
@@ -1072,6 +1095,7 @@ VAR
                                 RETURN FALSE
                             END;
                             text := CopySS (word);
+                            CheckString (text);
                             IF text = NIL THEN
                                 RETURN FALSE
                             END;
@@ -1247,12 +1271,13 @@ VAR
                 wantsIdentity := FALSE;
                 FirstError := 0;
                 word := CopyCS ("HELP");
-                IF NOT FindKeyword (word, decoded^.Keywords, help, ignored) THEN
+                IF (word = NIL) OR NOT FindKeyword (word, decoded^.Keywords, help, ignored) THEN
                     help := NIL
                 END;
                 DisposeString (word);
                 word := CopyCS ("IDENTIFY");
-                IF NOT FindKeyword (word, decoded^.Keywords, identify, ignored) THEN
+                IF (word = NIL) OR NOT FindKeyword (word, decoded^.Keywords, identify, ignored)
+                    THEN
                     identify := NIL
                 END;
                 DisposeString (word);
@@ -1420,6 +1445,10 @@ VAR
                 IF wordStart > done THEN
                     room := wordStart - done;
                     text := Strings.New (room);
+                    CheckString (text);
+                    IF text = NIL THEN
+                        RETURN
+                    END;
                     oldOffset := Offset;
                     Offset := done;
                     i := 0;
@@ -1438,13 +1467,15 @@ VAR
                     joined := ConcatSS (line, text);
                     DisposeString (text);
                     DisposeString (line);
-                    line := joined
+                    line := joined;
+                    CheckString (line)
                 END;
                 IF buffer [0] # 0C THEN
                     INC (added, LengthC (buffer));
                     text := ConcatSC (line, buffer);
                     DisposeString (line);
-                    line := text
+                    line := text;
+                    CheckString (line)
                 END;
                 INC (total, added);
                 IF total > (HIGH (result) + 1) THEN
@@ -1543,6 +1574,7 @@ BEGIN
     total := 0;
     done := 0;
     FirstError := 0;
+    CheckString (line);
     hasArguments := IsValid (arguments);
     WhoseText := ArgumentUserFacility;
     Select (text);
@@ -1590,7 +1622,9 @@ BEGIN
         wordStart := Offset;
         buffer [0] := 0C;
         Add;
-        FirstError := GiveText (line, result, length)
+        IF Ok () THEN
+            FirstError := GiveText (line, result, length)
+        END
     END;
     DisposeString (line);
     RETURN FirstError
@@ -1659,8 +1693,12 @@ BEGIN
     DisposeString (keys);
     keys := longer;
     textLength := Arguments (text);
-    result := Decode (DecodedArguments, keys^, text);
-    DisposeString (keys);
+    IF keys = NIL THEN
+        result := ErrorCode (HeapFacility, ORD (NotEnoughFreeStore), "")
+    ELSE
+        result := Decode (DecodedArguments, keys^, text);
+        DisposeString (keys)
+    END;
     IF result < 0 THEN
     ELSE
         result := GetStringArg (text, length, "Error", 1, DecodedArguments);

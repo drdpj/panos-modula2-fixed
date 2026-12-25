@@ -37,7 +37,7 @@ None of Acorn's discs or ROMs is in this repository.
 | `M2_BUILD` | A folder for what is built, outside the repository |
 | `MACHINES` | How many emulators run at once. It is 6 if not given |
 
-To compile Panos you also need `M2_DISC`, and `BEEBIUM_SERVER` for a 32016 with more memory: see [README.md](../README.md#compiling-and-comparing). The tests don't use `BEEBIUM_SERVER`. They run on an ordinary 32016 with 1 MB.
+To compile Panos you also need `M2_DISC`, and `BEEBIUM_SERVER` for a 32016 with more memory: see [README.md](../README.md#compiling-and-comparing). The tests don't use `BEEBIUM_SERVER`, and take it out of the environment, as `beebium-console` looks for it too. They run on an ordinary 32016 with 1 MB.
 
 If a variable isn't set, a place beside this repository is tried, which is unlikely to be right for you.
 
@@ -57,7 +57,7 @@ python tests/run.py
 2. For each case and each version of Panos, `run.py` makes a copy of the disc, starts a new emulator from it, and types that command. The cases can't disturb each other, even when Acorn's Panos stops or damages its memory.
 3. It compares what was written with `EXPECTED`.
 
-A case that stops Acorn's Panos has no last line `done`, and takes until the time limit.
+A case that stops Acorn's Panos has no last line `done`, and takes until the time limit. Only the first lines of what it wrote are shown.
 
 ## Adding a case
 

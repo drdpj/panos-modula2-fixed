@@ -112,7 +112,7 @@ def compare(group, theirs, ours):
 
 
 def main(groups):
-    run.acorn_panos.SERVER = None
+    run.ordinary_machine()
     run.acorn_panos.SECONDS = 200
     run.build()
     bad = 0

@@ -804,6 +804,9 @@ VAR
     visit : DFSVisitPtr;
 BEGIN
     ALLOCATE (visit, 148);
+    IF visit = NIL THEN
+        RETURN FileError (ORD (NotEnoughWorkSpace))
+    END;
     visit^.Search := search;
     visit^.Node := node;
     visit^.Deep := deep;
@@ -821,7 +824,8 @@ END SearchDFS;
 (* Reads a directory. Returns how many files there are. If the filter ends with an extension, only
    files with that are found, but the rest of the filter isn't looked at.
 
-   FAULT: this doesn't check that there is room in the heap for what it keeps. Acorn: 05617 *)
+   FIXED (#28): it is an error if there isn't room in the heap for what this keeps. That was
+   written at the start of memory. Acorn: 05617 *)
 PROCEDURE ReadDirectory (VAR handle : DirHandle; name : ARRAY OF CHAR;
                          readInfo, withoutExtensions : BOOLEAN; filter : ARRAY OF CHAR;
                          logical : BOOLEAN) : INTEGER;
@@ -861,6 +865,7 @@ VAR
     next : LinkPtr;
     capabilities : IOCapabilities;
     noRoom : INTEGER;
+    isFull : BOOLEAN; (* there was no room for one of the nodes and variables *)
 
     (* Acorn: 05370 *)
     PROCEDURE AddVariable (VAR list : VariablePtr; name : ARRAY OF CHAR);
@@ -871,6 +876,10 @@ VAR
             found : BOOLEAN;
     BEGIN
             ALLOCATE (variable, 28);
+            IF variable = NIL THEN
+                isFull := TRUE;
+                RETURN
+            END;
             CopyCC (name, variable^.Name);
             length := LengthC (name);
             dash := 0;
@@ -898,6 +907,10 @@ VAR
             result : INTEGER;
     BEGIN
             result := SystemAllocateWithTag (node, 56, tag);
+            IF result < 0 THEN
+                isFull := TRUE;
+                RETURN NIL
+            END;
             WITH node^ DO
                 Next := NIL;
                 Kind := kind;
@@ -957,9 +970,16 @@ VAR
                             RETURN
                         END;
                         node := NewNode (kind, path);
+                        IF node = NIL THEN
+                            RETURN
+                        END;
                         AddInOrder (nodes, node, HasMoreParts)
                     END;
                     result := SystemAllocateWithTag (template, 36, tag);
+                    IF result < 0 THEN
+                        isFull := TRUE;
+                        RETURN
+                    END;
                     CopyCC (extension, template^.Ext);
                     CopyCC (leaf, template^.Pattern);
                     template^.Length := LengthC (leaf);
@@ -1027,9 +1047,11 @@ BEGIN
     END;
     ConcatCC (device, Colon, device);
     result := FullDeviceType (capabilities, device);
+    tag := 0;
     IF PanosNames AND (AllLikeDFS OR EqualIgnoringCase (device, "DFS:")) THEN
         variables := NIL;
         deviceVariables := NIL;
+        isFull := FALSE;
         IF capabilities.Reserved1 # 0 THEN
             ConcatCC ("FILE$", device, pattern);
             ConcatCC (pattern, "-*", pattern);
@@ -1059,7 +1081,9 @@ BEGIN
         tag := CARDINAL (result2);
         nodes := NIL;
         ownNode := NewNode (0, "");
-        Add (nodes, ownNode);
+        IF ownNode # NIL THEN
+            Add (nodes, ownNode)
+        END;
         filterNode := ownNode;
         variable := deviceVariables;
         WHILE variable # NIL DO
@@ -1079,6 +1103,10 @@ BEGIN
         END;
         DisposeVariables (variables);
         DisposeVariables (deviceVariables);
+        IF isFull THEN
+            result2 := ReturnSystemTag (tag);
+            RETURN FileError (ORD (NotEnoughWorkSpace))
+        END;
         tree := NIL;
         WHILE nodes # NIL DO
             node := nodes;
@@ -1115,12 +1143,20 @@ BEGIN
         END
     END;
     ALLOCATE (handle, 16);
+    IF handle = NIL THEN
+        result2 := ReturnSystemTag (tag);
+        RETURN FileError (ORD (NotEnoughWorkSpace))
+    END;
     handle^.Magic := OpenDirectory;
     handle^.ReadInfo := readInfo;
     handle^.Count := 0;
     files := NIL;
     IF NOT PanosNames OR NOT AllLikeDFS AND NOT EqualIgnoringCase (device, "DFS:") THEN
         ALLOCATE (search, 168);
+        IF search = NIL THEN
+            DEALLOCATE (handle, 16);
+            RETURN FileError (ORD (NotEnoughWorkSpace))
+        END;
         CopyCC (name, search^.Path);
         search^.Handle := handle;
         search^.WithInfo := readInfo;
@@ -1146,6 +1182,11 @@ BEGIN
         DEALLOCATE (search, 168)
     ELSE
         ALLOCATE (dfsSearch, 148);
+        IF dfsSearch = NIL THEN
+            DEALLOCATE (handle, 16);
+            result2 := ReturnSystemTag (tag);
+            RETURN FileError (ORD (NotEnoughWorkSpace))
+        END;
         dfsSearch^.Handle := handle;
         CopyCC (name, dfsSearch^.Path);
         dfsSearch^.WithInfo := readInfo;
@@ -1164,6 +1205,12 @@ BEGIN
         files := dfsSearch^.Files;
         DEALLOCATE (dfsSearch, 148);
         result2 := ReturnSystemTag (tag)
+    END;
+    IF (result >= 0) AND (handle^.Count # 0) THEN
+        ALLOCATE (handle^.Files, 4 * handle^.Count);
+        IF handle^.Files = NIL THEN
+            result := FileError (ORD (NotEnoughWorkSpace))
+        END
     END;
     IF result < 0 THEN
         link := files;
@@ -1185,7 +1232,6 @@ BEGIN
     END;
     WITH handle^ DO
         IF Count # 0 THEN
-            ALLOCATE (Files, 4 * Count);
             link := files;
             FOR i := 1 TO Count DO
                 Files^ [i] := link^.File;
@@ -1292,7 +1338,8 @@ BEGIN
     RETURN AddFile (leaf, info, search^.WithInfo, search^.Files, search^.Handle)
 END VisitExtension;
 
-(* Adds a file to the list. Acorn: 05E51 *)
+(* Adds a file to the list. FIXED (#28): it is an error if there isn't room for it. It was written
+   at the start of memory. Acorn: 05E51 *)
 PROCEDURE AddFile (name : ARRAY OF CHAR; VAR info : InfoRec; withInfo : BOOLEAN; VAR files :
     LinkPtr;
                    VAR handle : DirHandle) : INTEGER;
@@ -1301,14 +1348,26 @@ VAR
     unused : CARDINAL;
 BEGIN
     ALLOCATE (link, 8);
+    IF link = NIL THEN
+        RETURN FileError (ORD (NotEnoughWorkSpace))
+    END;
     CASE withInfo OF
         TRUE :
             ALLOCATE (link^.File, 32)
     |   FALSE :
             ALLOCATE (link^.File, 4)
     END;
+    IF link^.File = NIL THEN
+        DEALLOCATE (link, 8);
+        RETURN FileError (ORD (NotEnoughWorkSpace))
+    END;
     WITH link^.File^ DO
         Name := CopyCS (name);
+        IF Name = NIL THEN
+            DEALLOCATE (link^.File, 32); (* the size isn't used *)
+            DEALLOCATE (link, 8);
+            RETURN FileError (ORD (NotEnoughWorkSpace))
+        END;
         IF withInfo THEN
             Params := info.params;
             Stamp := info.stamp;
