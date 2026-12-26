@@ -8,7 +8,8 @@ FROM File IMPORT ProcessProc, InfoProc, InfoRec;
 FROM Handler IMPORT TypeCode, ConditionHandlerType, UserEventHandler, UsersEnvironmentPTR, PointerToModuleRecord;
 
 EXPORT QUALIFIED SignalError, RunProgram, ReturnFromProgram, CallConditionProc, Resume,
-    Signal, CallersModule, StartTraps, SetEventQueue, ControlEvent, EventsEnabled, EventsSignalled,
+    Signal, CallersModule, CallersThirdWord, StartTraps, SetEventQueue, ControlEvent, EventsEnabled,
+    EventsSignalled,
     FlushEvents, NextEvent, CallEventProc,
     CallNameProc, CallInfoProc, CallFoundProc,
     CallPlainProc, CallHelpProc, CommandProc, CallCommandProc, SetProcDebug;
@@ -34,6 +35,10 @@ PROCEDURE Signal (Cause : INTEGER; Buffer : ADDRESS);
 
 (* The module that called the procedure that calls this. Acorn: 0B8D4 *)
 PROCEDURE CallersModule () : PointerToModuleRecord;
+
+(* For a procedure of Panos that has two words of parameters: a third one, if the program gave it
+   that. This isn't in Acorn's program. *)
+PROCEDURE CallersThirdWord () : ADDRESS;
 
 (* Acorn: 0B87E *)
 PROCEDURE StartTraps;

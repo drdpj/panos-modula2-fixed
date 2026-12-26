@@ -26,11 +26,6 @@ OURS = m2.PLACE / 'PanData'
 PROGRAM = m2.PLACE / 'faults-rif'
 FOLDER = '$.t'
 MACHINES = int(os.environ.get('MACHINES', 6))  # that run at once
-# Before a C program gets to main, Acorn's library ends two texts with a zero, at a length that it never set. So the
-# zero can go anywhere, also into Panos (issue 31 of rob-smallshire/acorn-32016-notes). Here it isn't written.
-LOAD = bytes.fromhex('D7C16C')  # MOVD -20(FP), R7
-STRAY_ZERO = LOAD + bytes.fromhex('5CE0C7BEDC')  # MOVQB 0, -292(FP)[R7:B]
-NOP = b'\xa2'
 LINES = 8  # to show of what a case wrote: a Panic can write hundreds
 NO_CHANGE = '0 changed after'
 LOW = '0 changed at the start of memory'
@@ -62,6 +57,7 @@ EXPECTED = {
     72: ['16 letters 0', 'back 0', '17 letters 80F0FE13', 'still there 0'],
     58: ['done 0', 'came back 0'],
     24: ['first 80F0FE24', 'again 80F0FE24'],
+    109: ['as C does: 1', 'others: 1234 1234'],
     3: [*TOO_LONG, *TOO_LONG, 'alive'],
 }
 LONG = 'a' * 130
@@ -103,10 +99,7 @@ def build():
         said = commands(image, 'cc faults', 'link faults c,pas')
         print('\n'.join(said))
         m2.disc('get', image, FOLDER + '._rif.faults', temporary, '--replace')
-        content = (folder / 'faults').read_bytes()
-        if content.count(STRAY_ZERO) != 2:
-            sys.exit('The C library is another one: look at STRAY_ZERO')
-        PROGRAM.write_bytes(content.replace(STRAY_ZERO, LOAD + NOP * 5))
+        shutil.copy(folder / 'faults', PROGRAM)
 
 
 def try_case(panos, case):

@@ -17,6 +17,7 @@
         EXPORTC StartTraps
         EXPORTC LeavePanos
         EXPORTC CallersModule
+        EXPORTC CallersThirdWord
         EXPORTC SetProcDebug
         EXPORTC CallHelpProc
         EXPORTC CallNameProc
@@ -990,6 +991,17 @@ CallersModule
         ENTER   [], 0
         MOVD    0(0(FP)), R0
         MOVZWD  8(R0), R0
+        EXIT    []
+        RXP     0
+
+;------------------------------------------------------------------------------
+; PROCEDURE CallersThirdWord () : ADDRESS;
+; What a program had on its stack above the two words of parameters of the procedure that calls this. That is found
+; through Intercept's frame. It isn't in Acorn's program: see Program.Name.
+CallersThirdWord
+        ENTER   [], 0
+        MOVD    0(0(FP)), R0
+        MOVD    I_words+8(R0), R0
         EXIT    []
         RXP     0
 
