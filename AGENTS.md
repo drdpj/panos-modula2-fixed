@@ -40,8 +40,8 @@ python tests/programs.py         # checks that Acorn's own programs do the same 
 ```
 
 - Compile again every module whose source has changed, and everything that imports a definition module that has. `m2.py` doesn't work that out.
-- `link.py` ends by saying which modules differ from Acorn's. Those should be the ones with fixes, and those that the replica never matched (see [STATUS.md](STATUS.md)).
-- `m2.py` and `run.py` start up to six emulators at once. Don't run two such commands together on a small machine.
+- `link.py` ends by saying which modules differ from Acorn's. Those should be the ones with fixes, and those that the replica never matched (see [its STATUS.md](https://github.com/drdpj/panos-modula2/blob/main/STATUS.md)).
+- `m2.py`, `run.py` and `programs.py` start up to six emulators at once, and `MACHINES` changes that for the last two. Run one of them at a time: with too many emulators, a command can reach its time limit and look like a fault.
 
 ## Making a fix
 
