@@ -22,6 +22,30 @@ The definition modules don't settle what programs do. Look at the compiled ones 
 | 4. Could break programs | 1, 2, 6, 13, 18, 29, 39, 67, 82, 83 |
 | No visible effect | 63, 84, 88 |
 
+## What Acorn's 1.42 fixed, and what is fixed here
+
+Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floating point unit, and only its program is known, not its source. For each fault, the code of the procedure that has it was compared in 1.40 and 1.42.
+
+| Fault | In Acorn's 1.42 | Here |
+|---|---|---|
+| 79: `Replace` writes a zero past the end | fixed | fixed |
+| 80: `Replace` with a last `*` that stands for nothing | partly: no memory is overwritten, but the length is still one too many | fixed |
+| 86: events that nothing waits for are queued | fixed | not yet |
+| 87: a full event queue isn't noticed | fixed | not yet |
+| 55, 56 and 57: the printer | not known, as most of `Printer` is different | not yet |
+| All the others | not fixed: the code with the fault is the same | see below |
+
+| Here | Issues |
+|---|---|
+| Fixed | 3, 24, 28, 31, 35, 37, 44, 48, 58, 59, 61, 62, 66, 70, 72, 74, 75, 76, 79, 80, 81, 108 |
+| To be left as they are, as programs may rely on them | 2, 6, 13, 18 |
+| No visible effect | 63, 84, 88 |
+| Still to do | the rest of the 88 |
+
+[The closed issues](https://github.com/drdpj/panos-modula2-fixed/issues?q=is%3Aissue+is%3Aclosed) are always up to date. 109 is one of those too, but it is a fault of Acorn's C library that Panos now makes harmless.
+
+**Nothing from 1.42 is used here.** The source is that of 1.40, and each fix was written for it. 1.42 is useful in two ways: it shows which changes Acorn thought safe, and if something odd happens in it too, a fix here isn't to blame. It has other changes in about 15 modules, which nobody has gone through.
+
 ## Known traps
 
 - **82 and 83.** Don't only raise the number of words in `LinkTable`. For `XInitDirRead`, Acorn's own utilities push 7 words, but other compiled programs push 6. The missing word should be passed on, while the call still takes 6 off the stack. 83 needs the same, with 3.
@@ -29,7 +53,6 @@ The definition modules don't settle what programs do. Look at the compiled ones 
 - **The size of Panos matters to C programs.** Each writes a zero at a place that it never set, before its `main`. `Name` in `Program` makes that harmless (#109), so leave that part as it is.
 - **1, 29 and 39** turn something that succeeds now into an error, so they need trying with real programs first.
 - **85, 86 and 87** belong together. In 86, the branch after the answer has to be turned round too.
-- **Acorn's Panos 1.42** has fixes for 79, 86 and 87, and for the overwriting in 80.
 
 ## Adding a fix
 
