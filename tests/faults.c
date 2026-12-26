@@ -37,6 +37,7 @@ extern int XRun() asm;
 extern int Name() asm;
 extern int DeclareEventHandler() asm;
 extern int RemoveEventHandler() asm;
+extern int EventStatus() asm;
 extern int SetEventStatus() asm;
 extern int ControlEventVariable() asm;
 extern int OSByte() asm;
@@ -517,6 +518,27 @@ tell_lost()
     SetEventStatus(LOST, 1);
 }
 
+statuses()
+{
+    int i;
+    for (i = 0; i < 10; i++) printf("%d ", EventStatus(i));
+    printf("%d %d\n", EventStatus(LOST), EventStatus(OTHER));
+}
+
+event_status()                                  /* 40 */
+{
+    int i, size;
+    char *all;
+    size = Allocate(&all, -16000000);           /* so that new store isn't 0 */
+    for (i = 0; i < size; i++) all[i] = GUARD;
+    Deallocate(all);
+    SetEventStatus(VSYNC, 1);
+    SetEventStatus(OTHER, 2);
+    statuses();
+    XRun("adfs::0.$.t.faults-rif", 22, "140", 3);
+    statuses();
+}
+
 int late, held;
 
 too_late()
@@ -628,6 +650,8 @@ main(argc, argv) int argc; char *argv[];
     case 109: name_of_c(); break;
     case 108: long_leaf(); break;
     case 24: no_network(); break;
+    case 40: event_status(); break;
+    case 140: statuses(); break;
     case 85: other_event(); break;
     case 86: unwanted_events(); break;
     case 87: overflow(); break;

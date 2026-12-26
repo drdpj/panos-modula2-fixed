@@ -745,8 +745,8 @@ END EventNumber;
 
 (* Gives a program its own frame. The status of each event stays as it was.
 
-   FAULT: the new frames record of the status is not set, so until each status has been set again,
-   EventStatus gives whatever was in the store. Acorn: 0D2F3 *)
+   FIXED (#40): the new frame's record of the status is set too. EventStatus gave whatever was in
+   the store, until each status had been set again. Acorn: 0D2F3 *)
 PROCEDURE PushEvents () : INTEGER;
 VAR
     new : EventFramePTR;
@@ -761,6 +761,8 @@ BEGIN
         new^.PreviousEventFrame := CurrentFramePTR;
         CurrentFramePTR^.Signalled := EventsSignalled ();
         CurrentFramePTR^.Enabled := EventsEnabled ();
+        new^.Signalled := CurrentFramePTR^.Signalled;
+        new^.Enabled := CurrentFramePTR^.Enabled;
         CurrentFramePTR := new;
         RETURN 0
     END
