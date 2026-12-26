@@ -221,6 +221,8 @@ EventDescriptor
 ; FIXED (#86): an event only goes in the queue if EventHappened says so. The answer was kept in the wrong place,
 ; and every event that was turned on went in.
 ; FIXED (#87): when the queue is full, the newest events are lost, and counted. They went over the oldest.
+; FIXED (#115): the screen's event is in the queue only once, with a count. The count was always 0, and each
+; took a place.
 ; Acorn: 0B1EC
 Event
         MOVD    R1, TOS
@@ -246,7 +248,7 @@ E_wanted
         MOVB    R0, V_serve+12(SP)              ; the three registers are still on the stack
         RESTORE [R0, R2, R3]
         MOVZBD  V_kind(SP), R1
-        CMPQB   =4, R1                          ; the screen: these are only counted
+        CMPQB   =4, R1                          ; the screen: only counted if the queue has one
         BNE     E_noPulse
         CMPQD   =0, Pulses(SB)
         BEQ     E_noPulse
@@ -283,6 +285,10 @@ E_lost
         BISPSRW =#x800
         BR      E_serve
 E_store
+        CMPQB   =4, V_kind(SP)
+        BNE     E_place
+        MOVQD   =1, Pulses(SB)                  ; the first of the screen's
+E_place
         ADDQW   =-1, QueueFree(SB)              ; a long word in the queue: kind, number, X, Y
         MOVD    QueueIn(SB), R1
         MOVD    R1, TOS
@@ -431,6 +437,10 @@ F_next
         BICPSRW =#x800
         MOVD    R2, QueueOut(SB)
         ADDW    R5, QueueFree(SB)
+        TBITD   =4, R6
+        BFC     F_noPulse
+        MOVQD   =0, Pulses(SB)
+F_noPulse
         TBITD   =10, R6
         BFC     F_done
         MOVQD   =0, Lost(SB)                    ; what says that some are lost has gone too
