@@ -55,6 +55,7 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 - **1, 29 and 39** turn something that succeeds now into an error, so they need trying with real programs first.
 - **The event queue** has 16 places, and a program that is slow to deal with events now loses those that don't fit (#87), as in Acorn's 1.42. The event 128 says how many, if it is turned on. The screen's events (4) take one place, and X is how many there were (#115).
 - **A year with two digits** is 1980 to 2079 now (#78). It was 1910 to 1999, and 00 to 09 were refused. So "17 Feb 75" given to `BinaryTimeOfTextualTime` was 1975, and is 2075. A standard time has all four digits, and those from 1910 to 1999 mean what they did. The command `set date` still refuses two digits other than 84 to 99, as the check is in `set`: type `set date 23-dec-2026 12:34`.
+- **A file dated after 1999** still works on Acorn's 1.40, which can run, copy and rename it. It shows the date as raw numbers, such as `FFFFFF5D 4BB053AA`, and leaves it as it is on the disc.
 
 ## Adding a fix
 
