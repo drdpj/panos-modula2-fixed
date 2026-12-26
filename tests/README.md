@@ -20,7 +20,7 @@ Run both before a pull request. Each takes a few minutes.
 
 ## What you need
 
-- Python 3, and Beebium with its Python client (the `beebium` package, which has `beebium-console`)
+- Python 3, and Beebium 0.30 or later with its Python client (the `beebium` package, which has `beebium-console`)
 - [AcornDiskWrangler](https://github.com/drdpj/AcornDiskWrangler), which puts files on the discs
 - An image of a hard disc with Panos 1.40, with its C compiler
 - Acorn's `PanData`, which is `$.PanosLib.PanosData` on that disc
@@ -37,7 +37,7 @@ None of Acorn's discs or ROMs is in this repository.
 | `M2_BUILD` | A folder for what is built, outside the repository |
 | `MACHINES` | How many emulators run at once. It is 6 if not given |
 
-To compile Panos you also need `M2_DISC`, and `BEEBIUM_SERVER` for a 32016 with more memory: see [README.md](../README.md#compiling-and-comparing). The tests don't use `BEEBIUM_SERVER`, and take it out of the environment, as `beebium-console` looks for it too. They run on an ordinary 32016 with 1 MB.
+To compile Panos you also need `M2_DISC`: see [README.md](../README.md#compiling-and-comparing). That is done on a 32016 with 4 MB. The tests run on an ordinary one with 1 MB.
 
 If a variable isn't set, a place beside this repository is tried, which is unlikely to be right for you.
 

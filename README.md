@@ -75,12 +75,12 @@ These are for working on the source. They need things that aren't here, and vari
 | `PANDATA` | Acorn's `PanData`, the file that Panos 1.40 is in |
 | `M2_DISC` | An image of a hard disc that has Panos, `acorn/m2c` as `$.M2.New._rif.m2c`, and `acorn/Asm32` as `$.PanosLib._rif.Asm32` (which it usually has) |
 | `ACORNDW` | [AcornDiskWrangler](https://github.com/drdpj/AcornDiskWrangler), which puts files on it |
-| `BEEBIUM_CONSOLE`, `BEEBIUM_ROMS`, `BEEBIUM_SERVER` | [Beebium](https://github.com/rob-smallshire/beebium), which runs Acorn's Panos. Its Python client has to be installed too |
+| `BEEBIUM_CONSOLE`, `BEEBIUM_ROMS` | [Beebium](https://github.com/rob-smallshire/beebium) 0.30 or later, which runs Acorn's Panos. Its Python client has to be installed too |
 | `RUN_TOOL` | For quick tries: the program that runs a command in [Panos in C](https://github.com/drdpj/panos) |
 
 **What counts is Acorn's own Panos**, in Beebium: `tools/m2.py` compiles there, one freshly started machine for each module. With `M2_QUICK=1` it uses our Panos, which is much faster and has given the same object files.
 
-- **Memory.** A BBC Micro's 32016 has 1 MB at most, and that is too little for the largest modules. With 2 MB, the whole build works. The Cambridge Workstation had 4. Beebium has no such setting yet ([rob-smallshire/beebium#385](https://github.com/rob-smallshire/beebium/issues/385)), so `BEEBIUM_SERVER` names a copy of it that has been changed.
+- **Memory.** A BBC Micro's 32016 has 1 MB at most, and that is too little for the largest modules. With 2 MB, the whole build works. `tools/acorn_panos.py` uses the board of the Cambridge Workstation, with 4 MB, which Beebium has from version 0.30 (`--tube-acw-32016`).
 - **The compiler is older than Panos 1.4.** It is of October 1985, and Panos 1.4 of February 1986. Panos shows that Acorn had a later one by then, so `acorn/m2c` has four changes. `tools/newer_compiler.py` made it from Acorn's. All the modules that were identical before still are.
   - *Labels*: room for 2000 and not 1000. Without this, `HostFiles` stops with "Label table overflow".
   - *Links*: if a procedure passes on a `VAR` parameter of the procedure outside it to one beside it, the old one leaves out the static link. The new one gives the instruction that Panos 1.4 has.

@@ -68,9 +68,8 @@ def commands(image, *given):
 
 
 def ordinary_machine():
-    """One with 1 MB. Beebium's console looks for this variable too, so it has to go."""
-    acorn_panos.SERVER = None
-    os.environ.pop('BEEBIUM_SERVER', None)
+    """One with 1 MB, as Acorn sold for a BBC Micro."""
+    acorn_panos.BOARD = acorn_panos.ORDINARY_BOARD
 
 
 def build():
