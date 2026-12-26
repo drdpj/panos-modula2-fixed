@@ -55,6 +55,20 @@ GROUPS = {  # commands, and the files that they make
         ],
         ['$.t._rif.back'],
     ),
+    'commands': (
+        [
+            '.obey hi',
+            '.obey -name fred hi',
+            '.obey none',
+            '.run faults 0',
+            '.run -name fred faults 0',
+            '.run faults',
+            '.run none',
+            '.obey',
+            'show var cli$resultcode',
+        ],
+        [],
+    ),
     'strings': (
         [
             'set var fred "hello there"',
@@ -72,6 +86,7 @@ GROUPS = {  # commands, and the files that they make
     ),
 }  # fmt: skip
 CHANGES = re.compile(r'\d\d:\d\d(:\d\d)?(\.\d\d)?')  # the time
+TIME_IN_FILE = re.compile(rb'\d\d:\d\d:\d\d')  # the C compiler puts it in an object file
 
 
 def work(panos, group):
@@ -89,7 +104,8 @@ def work(panos, group):
         made = {}
         for file in files:
             run.m2.disc('get', image, file, temporary, '--replace')
-            made[file] = (folder / file.rpartition('.')[2]).read_bytes()
+            content = (folder / file.rpartition('.')[2]).read_bytes()
+            made[file] = TIME_IN_FILE.sub(b'(time)', content)
         return [CHANGES.sub('(time)', text) for text in said], made
 
 
