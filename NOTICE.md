@@ -1,6 +1,6 @@
 # What is ours, and what isn't
 
-The [MIT licence](LICENSE) covers only what was newly written for this project: the programs in `tools/`, the comments, and these pages. It can't, and doesn't, give anyone rights in the work of others.
+The [MIT licence](LICENSE) covers only what was newly written for this project: the fixes, the programs in `tools/`, `tests/` and `ci/`, the comments, and these pages. It can't, and doesn't, give anyone rights in the work of others.
 
 ## Not ours
 

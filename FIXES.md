@@ -1,6 +1,6 @@
 # Fixing the faults
 
-The numbers are those of [the issues](https://github.com/drdpj/panos-modula2-fixed/labels/acorn-fault). An issue that is closed is fixed, and `FIXED (#62)` in the source says how. The first 88 have the same numbers in [panos-modula2](https://github.com/drdpj/panos-modula2/labels/acorn-fault), where they stay open.
+The numbers are those of [the issues](https://github.com/drdpj/panos-modula2-fixed/labels/acorn-fault). An issue that is closed is fixed, and `FIXED (#62)` in the source says how. Those up to 88 have the same numbers in [panos-modula2](https://github.com/drdpj/panos-modula2/labels/acorn-fault), where they stay open.
 
 ## What must not change
 
@@ -12,15 +12,19 @@ A compiled program finds Panos's procedures by name when it is loaded, so the co
 
 The definition modules don't settle what programs do. Look at the compiled ones too.
 
-## The order
+## What is left, and in which order
+
+The faults that damaged memory, or made Panos hang or stop, came first. They are all fixed.
 
 | | Issues |
 |---|---|
-| 1. Damaged memory, hangs and stops | 62, 59, 75, 28, 44, 35, 70, 66, 80, 79, 48, 37, 76, 31, 74, 3, 24, 58, 72 |
-| 2. Wrong data or behaviour | 32, 33, 34, 36, 78, 54, 85, 86, 87, 40, 45, 46, 47, 65, 69, 71, 73, 5, 27, 30, 38, 53, 56, 57, 81 |
-| 3. Leaks, messages and rare cases | 4, 7 to 12, 14 to 17, 19 to 23, 25, 26, 41, 42, 43, 49 to 52, 55, 60, 61, 64, 68, 77 |
-| 4. Could break programs | 1, 2, 6, 13, 18, 29, 39, 67, 82, 83 |
+| 1. Wrong data or behaviour | 32, 33, 34, 36, 45, 46, 47, 65, 69, 71, 73, 5, 27, 30, 38, 53, 56, 57 |
+| 2. Leaks, messages and rare cases | 4, 7 to 12, 14 to 17, 19 to 23, 25, 26, 41, 42, 43, 49 to 52, 55, 60, 64, 68, 77 |
+| 3. Could break programs | 1, 29, 39, 67, 82, 83 |
+| To be left as they are, as programs may rely on them | 2, 6, 13, 18 |
 | No visible effect | 63, 84, 88 |
+
+A fix takes its number out of this table, and puts it in the list of those that are fixed, below.
 
 ## What Acorn's 1.42 fixed, and what is fixed here
 
@@ -34,16 +38,11 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 | 87: a full event queue isn't noticed | fixed | fixed |
 | 115: the screen's events aren't counted | partly: from reading its code, they are, but one that comes before there is a handler stops them | fixed |
 | 55, 56 and 57: the printer | not known, as most of `Printer` is different | not yet |
-| All the others | not fixed: the code with the fault is the same | see below |
+| All the others | not fixed: the code with the fault is the same | some: see the list |
 
-| Here | Issues |
-|---|---|
-| Fixed | 3, 24, 28, 31, 35, 37, 40, 44, 48, 54, 58, 59, 61, 62, 66, 70, 72, 74, 75, 76, 78, 79, 80, 81, 85, 86, 87, 108, 115 |
-| To be left as they are, as programs may rely on them | 2, 6, 13, 18 |
-| No visible effect | 63, 84, 88 |
-| Still to do | the rest of the 88 |
+**Fixed here:** 3, 24, 28, 31, 35, 37, 40, 44, 48, 54, 58, 59, 61, 62, 66, 70, 72, 74, 75, 76, 78, 79, 80, 81, 85, 86, 87, 108, 109 and 115.
 
-[The closed issues](https://github.com/drdpj/panos-modula2-fixed/issues?q=is%3Aissue+is%3Aclosed) are always up to date. 109 is one of those too, but it is a fault of Acorn's C library that Panos now makes harmless.
+[The closed issues](https://github.com/drdpj/panos-modula2-fixed/issues?q=is%3Aissue+is%3Aclosed) are always up to date. 109 is a fault of Acorn's C library that Panos now makes harmless.
 
 **Nothing from 1.42 is used here.** The source is that of 1.40, and each fix was written for it. 1.42 is useful in two ways: it shows which changes Acorn thought safe, and if something odd happens in it too, a fix here isn't to blame. It has other changes in about 15 modules, which nobody has gone through.
 
@@ -61,8 +60,9 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 
 1. One branch and one pull request for each issue, or for a group that can't be separated. It says `Fixes #62`, which closes the issue here. **Never put that word before an issue of the canonical repository**, as `drdpj/panos-modula2#62`: it would be closed there, where the fault is kept on purpose.
 2. Change the `FAULT:` comment to `FIXED (#62):`, and say what is different now.
-3. Add a case to [the tests](tests/README.md), and run all of them. They run in Beebium, on Acorn's Panos and on this one.
-4. Say in the pull request what was run, and what it said.
+3. Move its number in this page, from what is left to what is fixed. Add a trap if the next person should know something.
+4. Add a case to [the tests](tests/README.md), and run all of them. They run in Beebium, on Acorn's Panos and on this one.
+5. Say in the pull request what was run, and what it said.
 
 ## Taking corrections from the replica
 

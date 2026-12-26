@@ -6,7 +6,7 @@ Acorn's Panos 1.40, the operating system of the 32016 second processor, with its
 
 [FIXES.md](FIXES.md) has the order the faults are done in, what must not change, and how to add a fix. [tests/](tests/README.md) tries the fixes beside Acorn's Panos. [AGENTS.md](AGENTS.md) is for anyone who works on this, whether a person or an AI assistant.
 
-- **A fault of Acorn's** has [an issue here](https://github.com/drdpj/panos-modula2-fixed/labels/acorn-fault), which is closed when it is fixed. In the source it is marked `FAULT:` until then, and `FIXED:` after. Issues 1 to 88 have the same numbers in the canonical repository, where they stay open.
+- **A fault of Acorn's** has [an issue here](https://github.com/drdpj/panos-modula2-fixed/labels/acorn-fault), which is closed when it is fixed. In the source it is marked `FAULT:` until then, and `FIXED (#62):` after, with its number. Issues 1 to 88 have the same numbers in the canonical repository, where they stay open.
 - **A mistake in the replica** is corrected there, and then merged into this one.
 - **A mistake in a fix** belongs in the issues here.
 
@@ -29,14 +29,14 @@ That compiles 47 modules, assembles 10 files and links them. It takes about 36 m
 
 `Build-cmd` is that command file, and `PanData-lnk` is the linker's list of files. `make_disc.py` writes both. The linker gives one warning, that `MOD2_DATA` isn't used. That is right: `asm/MOD2_DATA.asm` says what it is for.
 
-## How far the replica is
+## The source that the fixes start from
 
-This is about the source that the fixes start from. All 56 modules are written: 47 in Modula-2 and 9 in assembler (which has a tenth file, that isn't a module). [STATUS.md](STATUS.md) lists them. In the linked program, all the tables, links and data are the same as in Acorn's. What differs is the code of ten modules, in 49 of the 921 procedures in Modula-2.
+This is about the replica, before any fix. All 56 modules are written: 47 in Modula-2 and 9 in assembler (which has a tenth file, that isn't a module). [Its STATUS.md](https://github.com/drdpj/panos-modula2/blob/main/STATUS.md) lists them. In the linked program, all the tables, links and data are the same as in Acorn's. What differs is the code of ten modules, in 49 of the 921 procedures in Modula-2.
 
 - **Where a procedure isn't the same**, it is nearly always the size of a branch, or which of the scratch registers R0 to R3 is used. In `File`, from `GetDirEntry` to the end, Acorn's compiler no longer remembered what was in those, and ours does. The compiler is a likely reason (see below).
 - **The names of most local variables are ours**, as the program doesn't have them.
 
-`python tools/compare.py` compares each procedure in Modula-2. One is "the same" when all its bytes are, and everything that it calls or uses is the same too. `tools/compare_asm.py` does it for the assembler modules, and `tools/link.py` for the whole program.
+`python tools/compare.py` compares each procedure in Modula-2. One is "the same" when all its bytes are, and everything that it calls or uses is the same too. `tools/compare_asm.py` does it for the assembler modules, and `tools/link.py` for the whole program. Here they also show each procedure that a fix has changed.
 
 ## What is known
 
@@ -54,6 +54,8 @@ This is about the source that the fixes start from. All 56 modules are written: 
 |---|---|
 | `def/`, `mod/` | The definition and implementation modules |
 | `asm/` | The assembler modules |
+| `tests/` | The tests of the fixes |
+| `ci/` | What GitHub checks for each pull request |
 | `acorn/` | Acorn's compiler `m2c` and linker `Link`, with small changes (see below), and the assembler `Asm32` |
 | `tools/` | Python programs that compile, compare, and draft source from Acorn's code |
 
@@ -78,7 +80,7 @@ These are for working on the source. They need things that aren't here, and vari
 | `BEEBIUM_CONSOLE`, `BEEBIUM_ROMS` | [Beebium](https://github.com/rob-smallshire/beebium) 0.30 or later, which runs Acorn's Panos. Its Python client has to be installed too |
 | `RUN_TOOL` | For quick tries: the program that runs a command in [Panos in C](https://github.com/drdpj/panos) |
 
-**What counts is Acorn's own Panos**, in Beebium: `tools/m2.py` compiles there, one freshly started machine for each module. With `M2_QUICK=1` it uses our Panos, which is much faster and has given the same object files.
+**What counts is Acorn's own Panos**, in Beebium: `tools/m2.py` compiles there, one freshly started machine for each module. With `M2_QUICK=1` it uses Panos in C, which is much faster and has given the same object files.
 
 - **Memory.** A BBC Micro's 32016 has 1 MB at most, and that is too little for the largest modules. With 2 MB, the whole build works. `tools/acorn_panos.py` uses the board of the Cambridge Workstation, with 4 MB, which Beebium has from version 0.30 (`--tube-acw-32016`).
 - **The compiler is older than Panos 1.4.** It is of October 1985, and Panos 1.4 of February 1986. Panos shows that Acorn had a later one by then, so `acorn/m2c` has four changes. `tools/newer_compiler.py` made it from Acorn's. All the modules that were identical before still are.
@@ -91,32 +93,15 @@ These are for working on the source. They need things that aren't here, and vari
 
 A directory on an ADFS disc has room for 47 files. So the library modules are in a directory of their own, which the compiler finds through `m2$Path`.
 
-## Writing a module
+## Faults of the compiler
 
-1. `python tools/skeleton.py 36 Convert` writes the headings and comments, from the definition module and our C.
-2. Give the procedures their right parameters, and declare the module's types and variables.
-3. `python tools/draft.py Convert` writes the bodies. A local variable without a name is called after its register or place, such as `r7` or `v12`.
-4. `python tools/imports.py Convert` writes the import lists, and `tools/definition.py` the definition of a private module.
-5. Compile and compare. `tools/search.py` tries other orders for the local variables.
-6. `tools/rename.py` gives the variables names.
+What it makes of these isn't what they say:
 
-## What the code shows about the source
+- **`s >= {...}` for a set gives a branch that looks at the wrong flags.** `Handler.Continue` has that fault.
+- **An address can be worked out from the wrong register**, as in one place in `Loader`, marked `FAULT:`.
+- `ADR (x [i])`, and passing on a `VAR` parameter of an outer procedure, went wrong in Acorn's compiler of 1985. `acorn/m2c` has those put right (see above).
 
-These are habits of the compiler. Knowing them is most of the work:
-
-- **Registers** R4 to R7 go to the variables that are used most. The order of declaration decides between equals. `ADR (x [0])` counts for more than `ADR (x)`.
-- **What is in R0 to R3 is forgotten at the `END` of an `IF`, but not inside its `ELSE`.** So the code shows whether what follows a `RETURN` was in an `ELSE`.
-- **`a >= b` compares b with a**, unless one of them has to be worked out first.
-- **A type transfer makes a copy** in another register.
-- **Words that one procedure uses for itself stay in the frames of all that come after it.** Such as those for the limit of a `FOR`, or for part of a long expression.
-- A value `ARRAY OF CHAR` or record is only copied if the procedure changes it, or passes it to a `VAR` parameter.
-- A string that is in the data once, but used twice, was a `CONST`.
-- A branch that can't reach far enough goes by way of another, which is put between two instructions.
-- **`INCL` and `EXCL` change the set in memory.** `s := s + {x}` goes through a register.
-- **`ELSE IF` and `ELSIF` give branches of different sizes**, and so do type transfers that give no code. The compiler chooses a size before it knows the distance.
-- **`x + 0` gives an instruction** (`ADDQD 0`), so a constant of 0 can be seen in the code.
-- **`ORD (constant of an enumeration)` is put in a register first.** A plain number isn't.
-- **`s >= {...}` for a set gives a branch that looks at the wrong flags.** `Handler.Continue` has that fault of the compiler.
+The replica's page says [how a module was written from Acorn's code, and what the code shows about its source](https://github.com/drdpj/panos-modula2#writing-a-module). The programs in `tools/` for that, such as `draft.py` and `search.py`, came with the replica. Fixes don't need them.
 
 ## Whose it is
 
