@@ -29,6 +29,7 @@ MACHINES = int(os.environ.get('MACHINES', 6))  # that run at once
 LINES = 8  # to show of what a case wrote: a Panic can write hundreds
 NO_CHANGE = '0 changed after'
 LOW = '0 changed at the start of memory'
+QUEUE_TOLD = 'called 16, told 1, all accounted for 1'  # one of the queue's 16 places says that some are lost
 TOO_LONG = ['+++ User string result buffer is too small', '+++ Detected by module Parameter']
 EXPECTED = {
     62: ['top 0', 'apart 1', 'second 0', 'third 0'],
@@ -59,10 +60,18 @@ EXPECTED = {
     24: ['first 80F0FE24', 'again 80F0FE24'],
     108: ['bad name 220, other 0'],
     109: ['as C does: 1', 'others: 1234 1234'],
+    40: ['0 0 0 0 1 0 2 0 0 0 0 2'] * 2 + ['done 140', '0 0 0 0 1 0 2 0 0 0 0 2'],
+    85: ['other 1, lost 0', 'then other 1, lost 0'],
+    86: ['came 1, from before the handler 0', 'after it 1'],
+    186: ['handler 1', '+++ Fatal event: Escape', '+++ Detected by module Event', 'alive'],
+    87: ['called 17, told 0, all accounted for 0'],
+    187: [QUEUE_TOLD] * 2,
+    287: ['called 17, told 0, all accounted for 0', QUEUE_TOLD],
+    387: [QUEUE_TOLD],
     3: [*TOO_LONG, *TOO_LONG, 'alive'],
 }
 LONG = 'a' * 130
-TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive']}  # for a case that needs the prompt
+TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive']}  # for a case that needs the prompt
 
 
 def start(image, panos):

@@ -215,16 +215,19 @@ EventDescriptor
 
 ;------------------------------------------------------------------------------
 ; An event. The processor is in supervisor mode, and events are off.
-; Its kind is its number, up to 9, or 10 for any other. If the program is running,
-; and isn't in a procedure that Panos has called, the event is dealt with at once.
-; FAULT: Handler has 10 for "events lost" and 11 for any other, but here they are the other way round.
+; Its kind is its number, up to 9, or 11 for any other. Kind 10 says that events are lost. If the program is
+; running, and isn't in a procedure that Panos has called, the event is dealt with at once.
+; FIXED (#85): the kinds 10 and 11 are the same as in Handler. They were the other way round.
+; FIXED (#86): an event only goes in the queue if EventHappened says so. The answer was kept in the wrong place,
+; and every event that was turned on went in.
+; FIXED (#87): when the queue is full, the newest events are lost, and counted. They went over the oldest.
 ; Acorn: 0B1EC
 Event
         MOVD    R1, TOS
         MOVB    V_event(SP), R1
         CMPB    R1, =9
         BLS     E_known
-        MOVB    =10, R1
+        MOVB    =11, R1
 E_known
         MOVB    R1, V_kind(SP)
         TBITB   R1, EventsOn(SB)
@@ -240,10 +243,7 @@ E_wanted
         SAVE    [R0, R2, R3]
         MOVZBD  R1, TOS
         CXP     Handler_EventHappened
-; FAULT: the three registers are still on the stack here, so this goes in the wrong place. V_serve is a byte of
-; the event's number, which is always 0. So every event goes in the queue, even if nothing waits for it. (If the
-; answer were in the right place, the BNE below would do the opposite of what it should.)
-        MOVB    R0, V_serve(SP)
+        MOVB    R0, V_serve+12(SP)              ; the three registers are still on the stack
         RESTORE [R0, R2, R3]
         MOVZBD  V_kind(SP), R1
         CMPQB   =4, R1                          ; the screen: these are only counted
@@ -255,15 +255,11 @@ E_wanted
         BR      E_serve
 E_noPulse
         CMPQB   =0, V_serve(SP)
-        BNE     E_queue
-; FAULT: this compares two words with one long word, which has QueueSize in its other half. So there always
-; seems to be space. When the queue is full, QueueFree goes on down from 0, and the newest events go over
-; the oldest. What follows, for the last place and for the events that are lost, is only used when there is
-; no queue yet.
-        CMPQD   =1, QueueFree(SB)
+        BEQ     E_queue                         ; nothing waits for it
+        CMPQW   =1, QueueFree(SB)
         BLO     E_store
         BHI     E_lose                          ; no places at all
-        TBITB   =11, EventsOn(SB)               ; one place: use it to say that some are lost
+        TBITB   =10, EventsOn(SB)               ; one place: use it to say that some are lost
         BFC     E_store
         CMPQD   =0, Lost(SB)
         BNE     E_store
@@ -275,10 +271,15 @@ E_noPulse
         MOVD    R1, QueueIn(SB)
         MOVD    TOS, R1
         ADDD    Queue(SB), R1
-        MOVZWD  =#xFFFF800B, 0(R1)
+        MOVZWD  =#xFFFF800A, 0(R1)
+        BR      E_count
 E_lose
-        MOVB    =11, V_kind(SP)
+        CMPQD   =0, Lost(SB)                    ; only counted if the queue has the event that says so
+        BEQ     E_lost
+E_count
         ADDQD   =1, Lost(SB)
+E_lost
+        MOVB    =10, V_kind(SP)
         BISPSRW =#x800
         BR      E_serve
 E_store
@@ -430,6 +431,10 @@ F_next
         BICPSRW =#x800
         MOVD    R2, QueueOut(SB)
         ADDW    R5, QueueFree(SB)
+        TBITD   =10, R6
+        BFC     F_done
+        MOVQD   =0, Lost(SB)                    ; what says that some are lost has gone too
+F_done
         BISPSRW =#x800
         EXIT    [R0, R1, R2, R3, R4, R5, R6]
 F_back
@@ -484,8 +489,8 @@ N_places
         DCB     N_plain-N_case
         DCB     N_plain-N_case
         DCB     N_plain-N_case
-        DCB     N_plain-N_case
         DCB     N_lost-N_case
+        DCB     N_plain-N_case
 N_lost
         MOVD    Lost(SB), R2                    ; some are lost: R2 is how many
         MOVQD   =0, Lost(SB)

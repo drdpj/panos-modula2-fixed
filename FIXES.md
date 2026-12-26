@@ -30,14 +30,14 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 |---|---|---|
 | 79: `Replace` writes a zero past the end | fixed | fixed |
 | 80: `Replace` with a last `*` that stands for nothing | partly: no memory is overwritten, but the length is still one too many | fixed |
-| 86: events that nothing waits for are queued | fixed | not yet |
-| 87: a full event queue isn't noticed | fixed | not yet |
+| 86: events that nothing waits for are queued | fixed | fixed |
+| 87: a full event queue isn't noticed | fixed | fixed |
 | 55, 56 and 57: the printer | not known, as most of `Printer` is different | not yet |
 | All the others | not fixed: the code with the fault is the same | see below |
 
 | Here | Issues |
 |---|---|
-| Fixed | 3, 24, 28, 31, 35, 37, 44, 48, 58, 59, 61, 62, 66, 70, 72, 74, 75, 76, 79, 80, 81, 108 |
+| Fixed | 3, 24, 28, 31, 35, 37, 40, 44, 48, 58, 59, 61, 62, 66, 70, 72, 74, 75, 76, 79, 80, 81, 85, 86, 87, 108 |
 | To be left as they are, as programs may rely on them | 2, 6, 13, 18 |
 | No visible effect | 63, 84, 88 |
 | Still to do | the rest of the 88 |
@@ -52,7 +52,7 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 - **2, 6, 13 and 18** should stay as they are. A fix would refuse command lines, numbers or key strings that are accepted today.
 - **The size of Panos matters to C programs.** Each writes a zero at a place that it never set, before its `main`. `Name` in `Program` makes that harmless (#109), so leave that part as it is.
 - **1, 29 and 39** turn something that succeeds now into an error, so they need trying with real programs first.
-- **85, 86 and 87** belong together. In 86, the branch after the answer has to be turned round too.
+- **The event queue** has 16 places, and a program that is slow to deal with events now loses those that don't fit (#87), as in Acorn's 1.42. The event 128 says how many, if it is turned on.
 
 ## Adding a fix
 

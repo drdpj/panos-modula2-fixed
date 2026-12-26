@@ -35,6 +35,14 @@ extern int SetFileOffset() asm;
 extern int RenameFile() asm;
 extern int XRun() asm;
 extern int Name() asm;
+extern int DeclareEventHandler() asm;
+extern int RemoveEventHandler() asm;
+extern int EventStatus() asm;
+extern int SetEventStatus() asm;
+extern int ControlEventVariable() asm;
+extern int OSByte() asm;
+extern int OSWord() asm;
+extern int Stop() asm;
 
 #define GUARD 0x55
 
@@ -438,6 +446,205 @@ name_of_c()                                     /* 109 */
     printf("others: %d %d\n", x.size, x.other);
 }
 
+#define ADC 3                                   /* events */
+#define VSYNC 4
+#define ESCAPE 6
+#define LOST 128
+#define OTHER 255
+#define ENOUGH 40                               /* events to fill the queue, which has 16 places */
+
+int counted, called, told, missing, stopping;
+
+os_call(a, x, y) int a, x, y;
+{
+    int resultx, resulty, carry;
+    OSByte(&resultx, &resulty, &carry, a, x, y);
+}
+
+/* waits until Panos has counted n events, but not for ever */
+wait_for(n) int n;
+{
+    int i;
+    for (i = 0; i < 3000 && counted < n; i++) pause(100);
+}
+
+pause(n) int n;
+{
+    int i;
+    for (i = 0; i < n; i++) ;
+}
+
+/* channels of the ADC that are used: each conversion is an event */
+adc(n) int n;
+{
+    os_call(16, n, 0);
+    if (n == 0) pause(30000);                   /* for one that has begun */
+}
+
+/* a handler that is so slow the first time that the queue fills */
+hold()
+{
+    called++;
+    if (called == 1) {
+        wait_for(ENOUGH);
+        if (stopping) Stop(0);
+        adc(0);
+    }
+}
+
+say_lost(a, x) int a, x;
+{
+    if (a == LOST) told++;
+    missing += x;
+}
+
+overflow()
+{
+    counted = called = told = missing = 0;
+    ControlEventVariable(ADC, 1, &counted, 0);
+    DeclareEventHandler(hold, ADC, 2, 0);
+    SetEventStatus(ADC, 1);
+    adc(1);
+    wait_for(ENOUGH);
+    pause(30000);
+    SetEventStatus(ADC, 0);
+    ControlEventVariable(ADC, 3, &counted, 0);
+    RemoveEventHandler(hold, ADC, 0);
+    printf("called %d, told %d, all accounted for %d\n", called, told, called + missing == counted);
+}
+
+tell_lost()
+{
+    DeclareEventHandler(say_lost, LOST, 2, 0);
+    SetEventStatus(LOST, 1);
+}
+
+statuses()
+{
+    int i;
+    for (i = 0; i < 10; i++) printf("%d ", EventStatus(i));
+    printf("%d %d\n", EventStatus(LOST), EventStatus(OTHER));
+}
+
+event_status()                                  /* 40 */
+{
+    int i, size;
+    char *all;
+    size = Allocate(&all, -16000000);           /* so that new store isn't 0 */
+    for (i = 0; i < size; i++) all[i] = GUARD;
+    Deallocate(all);
+    SetEventStatus(VSYNC, 1);
+    SetEventStatus(OTHER, 2);
+    statuses();
+    XRun("adfs::0.$.t.faults-rif", 22, "140", 3);
+    statuses();
+}
+
+int late, held;
+
+too_late()
+{
+    late++;
+}
+
+/* events of the ADC come while this runs, and then they have a handler */
+hold_screen()
+{
+    if (held) return;
+    held = 1;
+    SetEventStatus(VSYNC, 0);
+    ControlEventVariable(ADC, 1, &counted, 0);
+    SetEventStatus(ADC, 1);
+    adc(1);
+    wait_for(10);
+    adc(0);
+    DeclareEventHandler(too_late, ADC, 2, 0);
+}
+
+unwanted_events()                               /* 86 */
+{
+    counted = late = held = 0;
+    DeclareEventHandler(hold_screen, VSYNC, 2, 0);
+    SetEventStatus(VSYNC, 1);
+    wait_for(10);
+    pause(1000);
+    printf("came %d, from before the handler %d\n", counted >= 10, late);
+    counted = 0;
+    adc(1);
+    wait_for(10);
+    printf("after it %d\n", late > 0);
+}
+
+int escapes;
+
+say_escape(a) int a;
+{
+    if (a == ESCAPE) escapes++;
+}
+
+/* an Escape first goes to a handler, and then ends the program */
+press_escape()                                  /* 186 */
+{
+    DeclareEventHandler(say_escape, ESCAPE, 2, 0);
+    SetEventStatus(ESCAPE, 1);
+    os_call(153, 0, 27);                        /* as if the key was pressed */
+    pause(10000);
+    os_call(126, 0, 0);                         /* the BBC's Escape is dealt with */
+    printf("handler %d\n", escapes);
+    fflush(stdout);
+    SetEventStatus(ESCAPE, 2);
+    os_call(153, 0, 27);
+    pause(1000000);
+    printf("still here\n");
+}
+
+/* writes a byte in the BBC's memory */
+poke(address, value) int address, value;
+{
+    struct { int address; char value; } block;
+    block.address = 0xFFFF0000 + address;
+    block.value = value;
+    OSWord(6, &block);
+}
+
+char event_12[] = {                             /* 6502 code, for 0A00 */
+    0x08, 0x78,                                 /* PHP, SEI */
+    0xA9, 12, 0xA2, 7, 0xA0, 9,                 /* A, X and Y are the event */
+    0x20, 0x0D, 0x0A, 0x28, 0x60,               /* JSR 0A0D, PLP, RTS */
+    0x6C, 0x20, 0x02                            /* 0A0D: JMP (EVNTV) */
+};
+
+int others, wrong;
+
+say_other(a, x, y) int a, x, y;
+{
+    if (a == 12 && x == 7 && y == 9) others++;
+}
+
+say_wrong()
+{
+    wrong++;
+}
+
+other_event()                                   /* 85 */
+{
+    int i;
+    for (i = 0; i < 16; i++) poke(0xA00 + i, event_12[i]);
+    poke(0x200, 0);                             /* USERV */
+    poke(0x201, 0x0A);
+    DeclareEventHandler(say_other, OTHER, 2, 0);
+    DeclareEventHandler(say_wrong, LOST, 2, 0);
+    SetEventStatus(OTHER, 1);
+    os_call(136, 0, 0);                         /* calls USERV */
+    pause(10000);
+    printf("other %d, lost %d\n", others, wrong);
+    SetEventStatus(OTHER, 0);
+    SetEventStatus(LOST, 1);
+    os_call(136, 0, 0);
+    pause(10000);
+    printf("then other %d, lost %d\n", others, wrong);
+}
+
 main(argc, argv) int argc; char *argv[];
 {
     int n, i;
@@ -467,6 +674,16 @@ main(argc, argv) int argc; char *argv[];
     case 109: name_of_c(); break;
     case 108: long_leaf(); break;
     case 24: no_network(); break;
+    case 40: event_status(); break;
+    case 140: statuses(); break;
+    case 85: other_event(); break;
+    case 86: unwanted_events(); break;
+    case 186: press_escape(); break;
+    case 87: overflow(); break;
+    case 187: tell_lost(); overflow(); overflow(); break;
+    case 287: overflow(); tell_lost(); overflow(); break;   /* lost before anything asks to be told */
+    case 387: XRun("adfs::0.$.t.faults-rif", 22, "487", 3); tell_lost(); overflow(); break;
+    case 487: stopping = 1; tell_lost(); overflow(); break; /* ends with a full queue */
     case 128: InterpretString(".compatible", 11); full_directory(); break;
     }
     printf("done %d\n", n);
