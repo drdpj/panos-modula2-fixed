@@ -63,6 +63,7 @@ EXPECTED = {
     40: ['0 0 0 0 1 0 2 0 0 0 0 2'] * 2 + ['done 140', '0 0 0 0 1 0 2 0 0 0 0 2'],
     85: ['other 1, lost 0', 'then other 1, lost 0'],
     86: ['came 1, from before the handler 0', 'after it 1'],
+    186: ['handler 1', '+++ Fatal event: Escape', '+++ Detected by module Event', 'alive'],
     87: ['called 17, told 0, all accounted for 0'],
     187: [QUEUE_TOLD] * 2,
     287: ['called 17, told 0, all accounted for 0', QUEUE_TOLD],
@@ -70,7 +71,7 @@ EXPECTED = {
     3: [*TOO_LONG, *TOO_LONG, 'alive'],
 }
 LONG = 'a' * 130
-TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive']}  # for a case that needs the prompt
+TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive']}  # for a case that needs the prompt
 
 
 def start(image, panos):

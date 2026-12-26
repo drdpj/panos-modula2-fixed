@@ -448,16 +448,17 @@ name_of_c()                                     /* 109 */
 
 #define ADC 3                                   /* events */
 #define VSYNC 4
+#define ESCAPE 6
 #define LOST 128
 #define OTHER 255
 #define ENOUGH 40                               /* events to fill the queue, which has 16 places */
 
 int counted, called, told, missing, stopping;
 
-os_call(a, x) int a, x;
+os_call(a, x, y) int a, x, y;
 {
     int resultx, resulty, carry;
-    OSByte(&resultx, &resulty, &carry, a, x, 0);
+    OSByte(&resultx, &resulty, &carry, a, x, y);
 }
 
 /* waits until Panos has counted n events, but not for ever */
@@ -476,7 +477,7 @@ pause(n) int n;
 /* channels of the ADC that are used: each conversion is an event */
 adc(n) int n;
 {
-    os_call(16, n);
+    os_call(16, n, 0);
     if (n == 0) pause(30000);                   /* for one that has begun */
 }
 
@@ -574,6 +575,29 @@ unwanted_events()                               /* 86 */
     printf("after it %d\n", late > 0);
 }
 
+int escapes;
+
+say_escape(a) int a;
+{
+    if (a == ESCAPE) escapes++;
+}
+
+/* an Escape first goes to a handler, and then ends the program */
+press_escape()                                  /* 186 */
+{
+    DeclareEventHandler(say_escape, ESCAPE, 2, 0);
+    SetEventStatus(ESCAPE, 1);
+    os_call(153, 0, 27);                        /* as if the key was pressed */
+    pause(10000);
+    os_call(126, 0, 0);                         /* the BBC's Escape is dealt with */
+    printf("handler %d\n", escapes);
+    fflush(stdout);
+    SetEventStatus(ESCAPE, 2);
+    os_call(153, 0, 27);
+    pause(1000000);
+    printf("still here\n");
+}
+
 /* writes a byte in the BBC's memory */
 poke(address, value) int address, value;
 {
@@ -611,12 +635,12 @@ other_event()                                   /* 85 */
     DeclareEventHandler(say_other, OTHER, 2, 0);
     DeclareEventHandler(say_wrong, LOST, 2, 0);
     SetEventStatus(OTHER, 1);
-    os_call(136, 0);                             /* calls USERV */
+    os_call(136, 0, 0);                         /* calls USERV */
     pause(10000);
     printf("other %d, lost %d\n", others, wrong);
     SetEventStatus(OTHER, 0);
     SetEventStatus(LOST, 1);
-    os_call(136, 0);
+    os_call(136, 0, 0);
     pause(10000);
     printf("then other %d, lost %d\n", others, wrong);
 }
@@ -654,6 +678,7 @@ main(argc, argv) int argc; char *argv[];
     case 140: statuses(); break;
     case 85: other_event(); break;
     case 86: unwanted_events(); break;
+    case 186: press_escape(); break;
     case 87: overflow(); break;
     case 187: tell_lost(); overflow(); overflow(); break;
     case 287: overflow(); tell_lost(); overflow(); break;   /* lost before anything asks to be told */
