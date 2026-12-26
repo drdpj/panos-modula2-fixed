@@ -28,7 +28,7 @@ FROM Strings IMPORT ConcatCC, CopyCC, ExtractCC, FindC, LengthC;
 FROM TimeAndDate IMPORT TimeStamp;
 FROM TrapHandler IMPORT CallCommandProc, SetProcDebug;
 FROM Utils IMPORT AddExtension, EqualIgnoringCase, ExtractElement;
-FROM XDecodeArg IMPORT XGetPresence, XGetStateArg, XGetStringArg;
+FROM XDecodeArg IMPORT XGetStateArg;
 FROM XIO IMPORT XBlockWrite, XCloseStream, XFindInput, XInputStream, XSelectInput, XWriteByte;
 
 TYPE
@@ -921,15 +921,16 @@ END ObeyCommands;
         (* Obeys a command that begins with a '.'. A '.' alone is for a remark. Acorn: 1286A *)
         PROCEDURE BuiltIn (name : ARRAY OF CHAR; arguments : ARRAY OF CHAR);
             (* Runs a program or a command file, whose arguments have no '-' in front if they are
-               text for it.  FAULT: the X procedures here signal an error. When the user is typing
-               there is no program to signal it to, so the name of a file with more than 124
-               characters stops Panos. Acorn: 12749 *)
+               text for it.  FIXED (#3): the name of a file with more than 124 characters is
+               reported as an error. This used the X procedures, which signal it. When the user is
+               typing there is no program to signal it to, and Panos stopped. Acorn: 12749 *)
             PROCEDURE StartFile (kind : CHAR; arguments : ARRAY OF CHAR);
             VAR
                         decoded : DecodedInformation;
                         name : ARRAY [0..123] OF CHAR;
                         file : ARRAY [0..123] OF CHAR;
-                        ignored : CARDINAL;
+                        length : CARDINAL;
+                        hasName : BOOLEAN;
                         programResult : INTEGER;
                         oldFinished : BOOLEAN;
                         oldInteractive : BOOLEAN;
@@ -940,14 +941,16 @@ END ObeyCommands;
                         Check (DecodeInit (decoded, "NAME/K, FILEname/A, ARGUMENTS/R['']", arguments));
                         IF LineResult < 0 THEN
                         ELSE
-                            ignored := XGetStringArg (file, "FILEname", 1, decoded);
-                            ignored := XGetStringArg (arguments, "ARGUMENTS", 1, decoded);
-                            IF XGetPresence ("NAME", decoded) THEN
-                                ignored := XGetStringArg (name, "NAME", 1, decoded)
+                            Check (GetStringArg (file, length, "FILEname", 1, decoded));
+                            Check (GetStringArg (arguments, length, "ARGUMENTS", 1, decoded));
+                            Check (GetPresence (hasName, "NAME", decoded));
+                            IF hasName THEN
+                                Check (GetStringArg (name, length, "NAME", 1, decoded))
                             ELSE
                                 CopyCC (file, name)
                             END;
-                            IF kind = "O" THEN
+                            IF LineResult < 0 THEN
+                            ELSIF kind = "O" THEN
                                 Check (ObeyFile (programResult, file, name, arguments))
                             ELSE
                                 Check (RunFile (programResult, file, name, arguments))
