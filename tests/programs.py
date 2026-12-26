@@ -7,7 +7,6 @@ import concurrent.futures
 import difflib
 import pathlib
 import re
-import shutil
 import sys
 import tempfile
 
@@ -89,6 +88,16 @@ CHANGES = re.compile(r'\d\d:\d\d(:\d\d)?(\.\d\d)?')  # the time
 TIME_IN_FILE = re.compile(rb'\d\d:\d\d:\d\d')  # the C compiler puts it in an object file
 
 
+def without_stray_zero(program):
+    """Takes out the instruction of Acorn's C library that writes a zero at a length that it never set. It can end
+    Acorn's Panos, and ours is safe from it (#109). The second place that has it is right, as the length is set."""
+    load = bytes.fromhex('D7C16C')  # MOVD -20(FP), R7
+    store = bytes.fromhex('5CE0C7BEDC')  # MOVQB 0, -292(FP)[R7:B]
+    if program.count(load + store) != 2:
+        sys.exit('The C library is another one')
+    return program.replace(load + store, load + b'\xa2' * len(store), 1)
+
+
 def work(panos, group):
     """Returns what each command wrote, and the files."""
     given, files = GROUPS[group]
@@ -98,7 +107,7 @@ def work(panos, group):
         run.start(image, panos)
         (folder / 'hi').write_bytes(b'$ .echo hello\n')
         run.m2.disc('put', image, folder / 'hi', run.FOLDER + '._cmd')
-        shutil.copy(run.PROGRAM, folder / 'faults')
+        (folder / 'faults').write_bytes(without_stray_zero(run.PROGRAM.read_bytes()))
         run.m2.disc('put', image, folder / 'faults', run.FOLDER + '._rif')
         said = run.commands(image, *given)
         made = {}

@@ -34,6 +34,7 @@ extern int GetStoreInformation() asm;
 extern int SetFileOffset() asm;
 extern int RenameFile() asm;
 extern int XRun() asm;
+extern int Name() asm;
 
 #define GUARD 0x55
 
@@ -408,6 +409,20 @@ no_network()                                    /* 24 */
     printf("again %X\n", error(r));
 }
 
+/* calls Name as the start of a C program does, and then in two ways that are nearly the same */
+name_of_c()                                     /* 109 */
+{
+    struct { char buffer[272]; int size, other; } x;
+    int n;
+    x.size = x.other = 1234;
+    n = Name(x.buffer, 255, &x.size);
+    printf("as C does: %d\n", x.size == n && n > 0);
+    x.size = 1234;
+    Name(x.buffer, 255, &x.other);
+    Name(x.buffer, 254, &x.size);
+    printf("others: %d %d\n", x.size, x.other);
+}
+
 main(argc, argv) int argc; char *argv[];
 {
     int n, i;
@@ -434,6 +449,7 @@ main(argc, argv) int argc; char *argv[];
     case 74: store_end(); break;
     case 72: store_name(); break;
     case 58: run_well(); break;
+    case 109: name_of_c(); break;
     case 24: no_network(); break;
     case 128: InterpretString(".compatible", 11); full_directory(); break;
     }

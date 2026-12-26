@@ -29,6 +29,7 @@ FROM Signals IMPORT SystemSignal;
 FROM Store IMPORT SystemAllocateHere;
 FROM Strings IMPORT ConcatCC, CopyCC, LengthC;
 FROM TimeAndDate IMPORT TimeStamp;
+FROM TrapHandler IMPORT CallersThirdWord;
 FROM Utils IMPORT ExtractElement, FourChars, HasExtension;
 
 TYPE
@@ -527,14 +528,26 @@ BEGIN
     RETURN length
 END Arguments;
 
-(* Acorn: 112FB *)
+(* FIXED (#109): the start of a C program gives this a third parameter, for the length, and then
+   puts a zero in its buffer at that length. It was never set, so the zero could go anywhere, also
+   into Panos. This finds that call by the size of the buffer, and by where the length is after
+   it, and sets the length. Acorn: 112FB *)
 PROCEDURE Name(VAR ProgramName: ARRAY OF CHAR): CARDINAL;
+CONST
+    BufferOfC = 255;
+    LengthOfC = 272; (* from the start of the buffer *)
 VAR
     length : INTEGER;
+    third : POINTER TO CARDINAL;
 BEGIN
     length := Copy (Current^.ProgramName, ProgramName);
     IF length < 0 THEN
         length := 0
+    END;
+    third := CallersThirdWord ();
+    IF (HIGH (ProgramName) = BufferOfC - 1) AND
+        (ADDRESS (third) = ADR (ProgramName [0]) + LengthOfC) THEN
+        third^ := length
     END;
     RETURN length
 END Name;
