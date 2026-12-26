@@ -31,6 +31,9 @@ extern int InitDirRead() asm;
 extern int EndDirRead() asm;
 extern int InterpretString() asm;
 extern int GetStoreInformation() asm;
+extern int SetFileOffset() asm;
+extern int RenameFile() asm;
+extern int XRun() asm;
 
 #define GUARD 0x55
 
@@ -353,6 +356,58 @@ try_obey()                                          /* 59 */
     CallRunOrObey("hi", 2, "adfs::0.$.t.hi", 14, "", 0);
 }
 
+store_end()                                     /* 74 */
+{
+    int s, i, r, done;
+    CloseStream(make("store:end", 10));
+    s = FindUpdate("store:end", 9);
+    SetFileOffset(s, 10);
+    for (i = 0; i < 5; i++) SWriteByte(s, 'z'); /* these get an extent that has much more room */
+    SetFileOffset(s, 0);
+    fill(200);
+    done = 77;
+    r = SBlockRead(&done, s, 100, area);
+    printf("all %X, %d bytes, %c%c, %d changed after\n", error(r), done, area[0], area[14], changed(15, 200));
+    done = 77;
+    r = SBlockRead(&done, s, 100, area);
+    printf("more %X, %d bytes\n", error(r), done);
+    SetFileOffset(s, 8);
+    r = SBlockRead(&done, s, 4, area);
+    printf("part %X, %d bytes, %c%c\n", error(r), done, area[1], area[2]);
+    CloseStream(s);
+    DeleteFile("store:end", 9);
+}
+
+store_name()                                    /* 72 */
+{
+    int r;
+    CloseStream(make("store:short", 5));
+    r = RenameFile("store:short", 11, "store:abcdefghijklmnop", 22);
+    printf("16 letters %X\n", error(r));
+    r = RenameFile("store:abcdefghijklmnop", 22, "store:short", 11);
+    printf("back %X\n", error(r));
+    r = RenameFile("store:short", 11, "store:abcdefghijklmnopq", 23);
+    printf("17 letters %X\n", error(r));
+    r = DeleteFile("store:short", 11);
+    printf("still there %X\n", error(r));
+}
+
+run_well()                                      /* 58 */
+{
+    int r;
+    r = XRun("adfs::0.$.t.faults-rif", 22, "0", 1);
+    printf("came back %X\n", r);
+}
+
+no_network()                                    /* 24 */
+{
+    int r;
+    r = FindOutput("lp#Spool:", 9);
+    printf("first %X\n", error(r));
+    r = FindOutput("lp#Spool:", 9);
+    printf("again %X\n", error(r));
+}
+
 main(argc, argv) int argc; char *argv[];
 {
     int n, i;
@@ -376,6 +431,10 @@ main(argc, argv) int argc; char *argv[];
     case 175: full_arguments(); break;
     case 275: full_substitute(); break;
     case 28: full_directory(); break;
+    case 74: store_end(); break;
+    case 72: store_name(); break;
+    case 58: run_well(); break;
+    case 24: no_network(); break;
     case 128: InterpretString(".compatible", 11); full_directory(); break;
     }
     printf("done %d\n", n);
