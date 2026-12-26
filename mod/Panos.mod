@@ -32,7 +32,8 @@ VAR
 (* Sets the clock from that of a Master, if this is one. OSWORD 14 gives the parts of the time as
    pairs of decimal digits.
 
-   FAULT: the year is given without its century, so 26 is taken as 1926. The name is ours.
+   FIXED (#54): the year is given without its century, so 26 was taken as 1926. BinaryTimeOfParts
+   finds the century now. The name is ours.
    Acorn: 00000 *)
 PROCEDURE SetClockFromMaster;
 VAR

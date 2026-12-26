@@ -73,9 +73,42 @@ EXPECTED = {
     287: ['called 17, told 0, all accounted for 0', QUEUE_TOLD],
     387: [QUEUE_TOLD],
     3: [*TOO_LONG, *TOO_LONG, 'alive'],
+    78: [
+        '1910-01-01 00:00:00.00: 7 58B8D800, 1910-01-01 00:00:00.00, 01 Jan 10 00:00:00',
+        '1986-02-17 11:23:12.14: 3F 489D788E, 1986-02-17 11:23:12.14, 17 Feb 86 11:23:12',
+        '1999-12-31 23:59:59.99: 49 7947C7FF, 1999-12-31 23:59:59.99, 31 Dec 99 23:59:59',
+        '2000-01-01 00:00:00.00: 49 7947C800, 2000-01-01 00:00:00.00, 01 Jan 00 00:00:00',
+        '2000-02-29 12:00:00.00: 49 97EC0500, 2000-02-29 12:00:00.00, 29 Feb 00 12:00:00',
+        '2026-12-23 12:34:56.78: 5D 4BB0640E, 2026-12-23 12:34:56.78, 23 Dec 26 12:34:56',
+        '2099-12-31 23:59:59.99: 92 F31365FF, 2099-12-31 23:59:59.99, 31 Dec 99 23:59:59',
+    ],
+    178: [
+        '1909-12-31 23:59:59.99: 80606E02',
+        '1826-12-23 12:34:56.78: 80606E02',
+        '2001-02-29 12:00:00.00: 80606E02',
+        '2100-01-01 00:00:00.00: 80606E02',
+        '29 Feb 01 12:00:00: 80606E02',
+    ],
+    278: [
+        '01 Jan 80 00:00:00: 3A C7524200, 1980-01-01 00:00:00.00, 01 Jan 80 00:00:00',
+        '31 Dec 99 23:59:59: 49 7947C79C, 1999-12-31 23:59:59.00, 31 Dec 99 23:59:59',
+        '29 Feb 00 12:00:00: 49 97EC0500, 2000-02-29 12:00:00.00, 29 Feb 00 12:00:00',
+        '23 Dec 26 12:34:56: 5D 4BB063C0, 2026-12-23 12:34:56.00, 23 Dec 26 12:34:56',
+        '31 Dec 79 23:59:59: 84 411DDF9C, 2079-12-31 23:59:59.00, 31 Dec 79 23:59:59',
+    ],
+    54: ['today 0, 2026-12-23'],
+    154: ['today 0, 1999-12-23'],
+    254: ['today 0, 2000-02-29'],
+    378: ['set 0', 'then 0, 2000-01-01', 'date 0, 01 Jan 00'],
 }
 LONG = 'a' * 130
 TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive']}  # for a case that needs the prompt
+
+MASTERS = {  # for a case that needs a Master: what its clock says
+    54: '2026-12-23T12:34',
+    154: '1999-12-23T12:34',
+    254: '2000-02-29T12:34',
+}
 
 
 def start(image, panos):
@@ -89,9 +122,11 @@ def start(image, panos):
         m2.disc('mkdir', image, FOLDER + part)
 
 
-def commands(image, *given):
-    first = ['set date 17-Feb-86 11:00', f'.swd adfs::0.{FOLDER}']
-    return acorn_panos.run(image, first + list(given))[len(first) :]
+def commands(image, *given, clock=None):
+    first = [f'.swd adfs::0.{FOLDER}']
+    if not clock:
+        first.insert(0, 'set date 17-Feb-86 11:00')
+    return acorn_panos.run(image, first + list(given), clock)[len(first) :]
 
 
 def ordinary_machine():
@@ -125,7 +160,8 @@ def try_case(panos, case):
         (folder / 'hi').write_bytes(b'$ .echo hello\n')
         m2.disc('put', image, folder / 'faults', FOLDER + '._rif')
         m2.disc('put', image, folder / 'hi', FOLDER + '._cmd')
-        return '\n'.join(commands(image, *TYPED.get(case, [f'faults {case}'])))
+        typed = TYPED.get(case, [f'faults {case}'])
+        return '\n'.join(commands(image, *typed, clock=MASTERS.get(case)))
 
 
 def main(cases):

@@ -46,11 +46,13 @@ def give(name, command):
     return '\n'.join(l for l in lines if l.removeprefix(PROMPT).strip() != command)
 
 
-def run(disc, commands):
+def run(disc, commands, clock=None):
+    """clock is for a Master in place of the B+: the time that its clock starts from, as 2026-12-23T12:34."""
     SCRATCH.mkdir(parents=True, exist_ok=True)
     disc = pathlib.Path(disc).resolve()
     disc.with_suffix('.dsc').write_bytes(SHAPE)
     name = 'm2-' + uuid.uuid4().hex[:8]
+    model = 'master-128' if clock else 'model-b-plus'
     machine = [
         '--speed',
         'unlimited',
@@ -59,10 +61,16 @@ def run(disc, commands):
         '--scsi-hdd',
         f'0:{disc}',
     ]
-    for slot, rom in ((11, 'acorn-adfs_1_40.rom'), (9, 'acorn-dfs_2_26.rom')):
+    roms = [(11, 'acorn-adfs_1_40.rom'), (9, 'acorn-dfs_2_26.rom')]
+    if clock:
+        machine += ['--rtc', f'clock=emulated:time={clock}']
+        roms = [(13, 'acorn-adfs_1_40.rom')]  # in place of its own, which loses data on its way to a 32016
+    for slot, rom in roms:
         machine += ['--sideways', f'slot={slot}:type=rom:image={ROMS / rom}']
-    console(name, 'launch', '--model', 'model-b-plus', '--', *machine)
+    console(name, 'launch', '--model', model, '--', *machine)
     try:
+        if clock:
+            console(name, 'run', '*LIB $.Library', '--prompt', '*')  # it doesn't look there by itself
         give(name, '*Panos')
         return [give(name, command) for command in commands]
     finally:

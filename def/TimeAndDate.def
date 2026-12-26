@@ -125,7 +125,7 @@ PROCEDURE ValidTimeStamp (ts : TimeStamp) : BOOLEAN;
 PROCEDURE IsSet () : BOOLEAN;
 
 (* Makes a time stamp from the parts of a time. The year is from 1900, or has two digits: see
-   Time_FullYear. The name is ours. *)
+   FullYear. The name is ours. *)
 PROCEDURE BinaryTimeOfParts (VAR ts : TimeStamp;
                              year, month, day, hour, minute, second, hundredth : CARDINAL) : INTEGER;
 

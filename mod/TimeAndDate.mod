@@ -11,6 +11,9 @@ FROM Strings IMPORT CopyCC, ExtractCC, LengthC;
 
 CONST
     AllMonths = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    FirstYear = 10; (* years count from 1900 *)
+    LastYear = 199; (* 2100 won't be a leap year, and GetTime takes every fourth year as one *)
+    FirstYearOf1900s = 80; (* of those with two digits *)
 
 TYPE
     TIME = RECORD
@@ -32,7 +35,7 @@ END TimeError;
 (* Writes the last two digits of a number. Acorn: 00BE0 *)
 PROCEDURE Plant2 (VAR v : ARRAY OF CHAR; i : CARDINAL; val : CARDINAL);
 BEGIN
-    v [i] := CHAR (val DIV 10 + ORD ("0"));
+    v [i] := CHAR (val DIV 10 MOD 10 + ORD ("0"));
     v [i + 1] := CHAR (val MOD 10 + ORD ("0"))
 END Plant2;
 
@@ -51,23 +54,31 @@ BEGIN
     RETURN FALSE
 END Get2;
 
-(* Is there such a time? Only years from 1910 to 1999 are accepted.
+(* Finds the century of a year that has two digits: 80 to 99 are 19xx, and 00 to 79 are 20xx. A
+   year after those, counted from 1900, is left as it is. Not in Acorn's: see ValidTime *)
+PROCEDURE FullYear (year : CARDINAL) : CARDINAL;
+BEGIN
+    IF year < FirstYearOf1900s THEN
+        RETURN year + 100
+    END;
+    RETURN year
+END FullYear;
+
+(* Is there such a time? The year is from 1900, and those from 1910 to 2099 are accepted.
 
    FAULT: a day of 0 is accepted.
 
-   FAULT: no year after 1999 is accepted, though a time stamp has room for them.
+   FIXED (#78): no year after 1999 was accepted, though a time stamp has room for them. Years with
+   two digits were all 19xx: see FullYear.
    Acorn: 00C75 *)
 PROCEDURE ValidTime (tim : TIME) : BOOLEAN;
 VAR
     days : CARDINAL;
-    year : CARDINAL;
-    century : CARDINAL;
 BEGIN
-    century := tim.Year DIV 100;
-    year := tim.Year MOD 100;
-    IF ((century = 19) OR (century = 0)) AND (1 <= tim.Month) AND (tim.Month <= 12) THEN
+    IF (FirstYear <= tim.Year) AND (tim.Year <= LastYear) AND (1 <= tim.Month) AND (tim.Month <= 12)
+        THEN
         IF tim.Month = 2 THEN
-            IF year MOD 4 = 0 THEN
+            IF tim.Year MOD 4 = 0 THEN
                 days := 29
             ELSE
                 days := 28
@@ -75,8 +86,8 @@ BEGIN
         ELSE
             days := ORD (tim.Month IN {1, 3, 5, 7, 8, 10, 12}) + 30
         END;
-        RETURN (year >= 10) AND (year <= 99) AND (tim.Day <= days) AND (tim.Hour < 24) AND (tim.Minute <
-            60) AND (tim.Second < 60) AND (tim.CentiSecond < 100)
+        RETURN (tim.Day <= days) AND (tim.Hour < 24) AND (tim.Minute < 60) AND (tim.Second < 60) AND
+            (tim.CentiSecond < 100)
     END;
     RETURN FALSE
 END ValidTime;
@@ -201,24 +212,28 @@ BEGIN
     RETURN 0
 END SetBinaryTime;
 
-(* Acorn: 01036 *)
+(* The century can be 19 or 20. It could only be 19 before #78. Acorn: 01036 *)
 PROCEDURE BinaryTimeOfStandardTime (VAR ts: TimeStamp;
                                     stime: ARRAY OF CHAR): INTEGER;
 VAR
     tim : TIME;
     century : CARDINAL;
 BEGIN
-    IF (LengthC (stime) < 22) OR NOT Get2 (stime, 0, century) OR (century # 19) OR NOT Get2 (stime, 2,
-        tim.Year) OR NOT Get2 (stime, 5, tim.Month) OR NOT Get2 (stime, 8, tim.Day) OR NOT Get2
-        (stime, 11, tim.Hour) OR NOT Get2 (stime, 14, tim.Minute) OR NOT Get2 (stime, 17,
-        tim.Second) OR NOT Get2 (stime, 20, tim.CentiSecond) OR NOT ValidTime (tim) THEN
+    IF (LengthC (stime) < 22) OR NOT Get2 (stime, 0, century) OR (century < 19) OR (century > 20) OR
+        NOT Get2 (stime, 2, tim.Year) OR NOT Get2 (stime, 5, tim.Month) OR NOT Get2 (stime, 8,
+        tim.Day) OR NOT Get2 (stime, 11, tim.Hour) OR NOT Get2 (stime, 14, tim.Minute) OR NOT Get2
+        (stime, 17, tim.Second) OR NOT Get2 (stime, 20, tim.CentiSecond) THEN
+        RETURN TimeError (BadTimeString)
+    END;
+    INC (tim.Year, (century - 19) * 100);
+    IF NOT ValidTime (tim) THEN
         RETURN TimeError (BadTimeString)
     END;
     PutTime (tim, ts);
     RETURN 0
 END BinaryTimeOfStandardTime;
 
-(* Acorn: 011C2 *)
+(* FullYear says which century the year is in. Acorn: 011C2 *)
 PROCEDURE BinaryTimeOfTextualTime (VAR ts: TimeStamp;
                                    ttime: ARRAY OF CHAR): INTEGER;
 VAR
@@ -251,19 +266,23 @@ BEGIN
     tim.CentiSecond := 0;
     IF (LengthC (ttime) < 18) OR NOT Get2 (ttime, 0, tim.Day) OR NOT GetMonth (AllMonths, ttime,
         3, tim.Month) OR NOT Get2 (ttime, 7, tim.Year) OR NOT Get2 (ttime, 10, tim.Hour) OR
-        NOT Get2 (ttime, 13, tim.Minute) OR NOT Get2 (ttime, 16, tim.Second) OR NOT ValidTime
-        (tim) THEN
+        NOT Get2 (ttime, 13, tim.Minute) OR NOT Get2 (ttime, 16, tim.Second) THEN
+        RETURN TimeError (BadTimeString)
+    END;
+    tim.Year := FullYear (tim.Year);
+    IF NOT ValidTime (tim) THEN
         RETURN TimeError (BadTimeString)
     END;
     PutTime (tim, ts);
     RETURN 0
 END BinaryTimeOfTextualTime;
 
-(* The numbers are written over an example, which has everything between them. DIFFERENT: the
-   original always writes 19 for the century. Acorn: 01289 *)
+(* The numbers are written over an example, which has everything between them. The century was
+   always 19 before #78. Acorn: 01289 *)
 PROCEDURE WriteStandard (VAR text : ARRAY OF CHAR; tim : TIME);
 BEGIN
     CopyCC ("1985-02-17 11:23:12.14", text);
+    Plant2 (text, 0, tim.Year DIV 100 + 19);
     Plant2 (text, 2, tim.Year);
     Plant2 (text, 5, tim.Month);
     Plant2 (text, 8, tim.Day);
@@ -507,14 +526,18 @@ BEGIN
 END IsSet;
 
 (* Makes a time stamp from the parts of a time. The year is from 1900, or has two digits: see
-   FullYear. The name is ours. Acorn: 0169B *)
+   FullYear.
+
+   FIXED (#54): the year from a Master's clock has two digits, so 26 was taken as 1926. The name is
+   ours.
+   Acorn: 0169B *)
 PROCEDURE BinaryTimeOfParts (VAR ts : TimeStamp;
                              year, month, day, hour, minute, second, hundredth : CARDINAL) :
                                  INTEGER;
 VAR
     tim : TIME;
 BEGIN
-    tim.Year := year;
+    tim.Year := FullYear (year);
     tim.Month := month;
     tim.Day := day;
     tim.Hour := hour;

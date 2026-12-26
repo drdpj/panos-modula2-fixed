@@ -38,7 +38,7 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 
 | Here | Issues |
 |---|---|
-| Fixed | 3, 24, 28, 31, 35, 37, 40, 44, 48, 58, 59, 61, 62, 66, 70, 72, 74, 75, 76, 79, 80, 81, 85, 86, 87, 108, 115 |
+| Fixed | 3, 24, 28, 31, 35, 37, 40, 44, 48, 54, 58, 59, 61, 62, 66, 70, 72, 74, 75, 76, 78, 79, 80, 81, 85, 86, 87, 108, 115 |
 | To be left as they are, as programs may rely on them | 2, 6, 13, 18 |
 | No visible effect | 63, 84, 88 |
 | Still to do | the rest of the 88 |
@@ -54,6 +54,7 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 - **The size of Panos matters to C programs.** Each writes a zero at a place that it never set, before its `main`. `Name` in `Program` makes that harmless (#109), so leave that part as it is.
 - **1, 29 and 39** turn something that succeeds now into an error, so they need trying with real programs first.
 - **The event queue** has 16 places, and a program that is slow to deal with events now loses those that don't fit (#87), as in Acorn's 1.42. The event 128 says how many, if it is turned on. The screen's events (4) take one place, and X is how many there were (#115).
+- **A year with two digits** is 1980 to 2079 now (#78). It was 1910 to 1999, and 00 to 09 were refused. So "17 Feb 75" given to `BinaryTimeOfTextualTime` was 1975, and is 2075. A standard time has all four digits, and those from 1910 to 1999 mean what they did. The command `set date` still refuses two digits other than 84 to 99, as the check is in `set`: type `set date 23-dec-2026 12:34`.
 
 ## Adding a fix
 
