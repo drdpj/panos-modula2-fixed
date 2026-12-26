@@ -3,9 +3,8 @@
 run(DISC, COMMANDS) gives it commands, and returns what it writes for each of them. The disc is a
 hard disc image that has the compiler, and it is changed.
 
-The largest modules need more than the 1 MB that Acorn sold for a BBC Micro. 2 MB is enough for those. The
-Cambridge Workstation, on which Acorn must have built Panos, had 4 MB. Beebium has no such setting, so
-SERVER can name a changed copy of it, whose setting for 1 MB gives 4 or 8."""
+The largest modules need more than the 1 MB that Acorn sold for a BBC Micro. 2 MB is enough for those. So BOARD
+is that of the Cambridge Workstation, on which Acorn must have built Panos, with 4 MB. Beebium has it from 0.30."""
 
 import os
 import pathlib
@@ -17,7 +16,9 @@ TOP = pathlib.Path(__file__).resolve().parent.parent.parent
 CONSOLE = os.environ.get('BEEBIUM_CONSOLE', str(TOP / 'tools/venv/Scripts/beebium-console.exe'))
 ROMS = pathlib.Path(os.environ.get('BEEBIUM_ROMS', TOP / 'tools/beebium/roms'))
 SCRATCH = pathlib.Path(os.environ.get('M2_BUILD', TOP / 'build/m2fixed')) / 'console'
-SERVER = os.environ.get('BEEBIUM_SERVER')
+LARGE_BOARD = ['--tube-acw-32016', 'ram=4096']
+ORDINARY_BOARD = ['--tube-32016', 'ram=1024']
+BOARD = LARGE_BOARD
 PROMPT = '->'
 SECONDS = 900  # for one command: a large module takes a minute and a half
 SHAPE = bytes.fromhex(
@@ -53,16 +54,14 @@ def run(disc, commands):
     machine = [
         '--speed',
         'unlimited',
-        '--tube-32016',
-        'ram=1024',
+        *BOARD,
         '--acorn-scsi',
         '--scsi-hdd',
         f'0:{disc}',
     ]
     for slot, rom in ((11, 'acorn-adfs_1_40.rom'), (9, 'acorn-dfs_2_26.rom')):
         machine += ['--sideways', f'slot={slot}:type=rom:image={ROMS / rom}']
-    server = ['--server', SERVER] if SERVER else []
-    console(name, 'launch', '--model', 'model-b-plus', *server, '--', *machine)
+    console(name, 'launch', '--model', 'model-b-plus', '--', *machine)
     try:
         give(name, '*Panos')
         return [give(name, command) for command in commands]
