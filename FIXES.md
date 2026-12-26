@@ -26,7 +26,6 @@ The definition modules don't settle what programs do. Look at the compiled ones 
 
 - **82 and 83.** Don't only raise the number of words in `LinkTable`. For `XInitDirRead`, Acorn's own utilities push 7 words, but other compiled programs push 6. The missing word should be passed on, while the call still takes 6 off the stack. 83 needs the same, with 3.
 - **2, 6, 13 and 18** should stay as they are. A fix would refuse command lines, numbers or key strings that are accepted today.
-- **76.** Something in `File` asks `ExtractCC` for one character past the end on purpose. Look at everything that calls it first, or a check there stops programs that work today.
 - **The size of Panos matters to C programs.** Each writes a zero at a place that it never set, before its `main`. `Name` in `Program` makes that harmless (#109), so leave that part as it is.
 - **1, 29 and 39** turn something that succeeds now into an error, so they need trying with real programs first.
 - **85, 86 and 87** belong together. In 86, the branch after the answer has to be turned round too.

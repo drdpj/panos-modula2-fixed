@@ -351,19 +351,20 @@ BEGIN
     RETURN FALSE;
 END FindS;
 
-(* FAULT: the checks of the indexes are one too late, so one element past the end of either array
-   can be read or written.
+(* FIXED (#76): the indexes are checked first. The compiler's own checks are one too late, so one
+   element past the end of either array could be read or written.
    Acorn: 01C26 *)
 PROCEDURE ExtractCC(from: ARRAY OF CHAR;  lwb, upb: CARDINAL;
                     VAR to: ARRAY OF CHAR);
     (* *** includes from[lwb];  excludes from[upb] *** *)
 VAR j: CARDINAL;
 BEGIN
+    IF (lwb < upb) AND ((upb-1 > HIGH(from)) OR (upb-lwb-1 > HIGH(to))) THEN
+        RAISEC(ArrayIndexOutOfRange);
+    END (* if *);
     j:=0;
     WHILE (lwb < upb) DO
-    (* $T+ *)
         to[j]:= from[lwb];  INC(j);  INC(lwb);
-    (* $T= *)
     END (* while *);
     IF j <= HIGH(to) THEN
         to[j]:= 0C;
