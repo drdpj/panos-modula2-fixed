@@ -57,6 +57,7 @@ EXPECTED = {
     72: ['16 letters 0', 'back 0', '17 letters 80F0FE13', 'still there 0'],
     58: ['done 0', 'came back 0'],
     24: ['first 80F0FE24', 'again 80F0FE24'],
+    108: ['bad name 220, other 0'],
     109: ['as C does: 1', 'others: 1234 1234'],
     3: [*TOO_LONG, *TOO_LONG, 'alive'],
 }

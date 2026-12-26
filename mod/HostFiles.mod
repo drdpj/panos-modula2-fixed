@@ -438,7 +438,7 @@ PROCEDURE PANOSFile (Command : CARDINAL; filename : ARRAY OF CHAR;
 VAR
     result : INTEGER;
     directory : PathName;
-    leaf : LeafName;
+    leaf : FullName;
     oldServer : ServerPtr;
     file : FileHandle;
     place : CARDINAL;
@@ -817,12 +817,14 @@ BEGIN
     RemoveCarets (path)
 END MakePath;
 
-(* Takes the last part off a path. Acorn: 0890A *)
+(* Takes the last part off a path.
+
+   FIXED (#108): "leaf" has to have room for as much as a path, and now has. It had room for 15
+   characters, and nothing checked that. So a longer name, which the filing system would refuse,
+   first went over the stack. Acorn: 0890A *)
 PROCEDURE SplitLeaf (VAR path, leaf : ARRAY OF CHAR);
 VAR
-    i : CARDINAL;
     start : CARDINAL;
-    j : CARDINAL;
     place : CARDINAL;
 BEGIN
     start := 0;
@@ -831,18 +833,14 @@ BEGIN
         INC (place);
         start := place
     END;
-    j := 0;
-    FOR i := start TO place DO
-        leaf [j] := path [i];
-        INC (j)
-    END;
+    ExtractCC (path, start, place, leaf);
     path [start - 1] := 0C
 END SplitLeaf;
 
 (* Acorn: 08954 *)
 PROCEDURE DeleteIfEmpty (directory : ARRAY OF CHAR);
 VAR
-    leaf : LeafName;
+    leaf : FullName;
     result : INTEGER;
     file : FileHandle;
     block : OSFileArray;
@@ -959,7 +957,7 @@ VAR
     i : CARDINAL;
     writing : BOOLEAN;
     ofExtension : BOOLEAN;
-    leaf : LeafName;
+    leaf : FullName;
     path : FullName;
     place : CARDINAL;
     oldServer : ServerPtr;
