@@ -409,6 +409,21 @@ no_network()                                    /* 24 */
     printf("again %X\n", error(r));
 }
 
+long_leaf()                                     /* 108 */
+{
+    int n, r, bad, other;
+    char name[128];
+    for (n = 0; n < 128; n++) name[n] = 'a' + n % 26;
+    bad = other = 0;
+    for (n = 11; n <= 120; n++) {
+        r = error(FindInput(name, n));
+        if (r == 0x80C0CECC) bad++; else other++;
+        r = error(DeleteFile(name, n));
+        if (r == 0x80C0CECC) bad++; else other++;
+    }
+    printf("bad name %d, other %X\n", bad, other);
+}
+
 /* calls Name as the start of a C program does, and then in two ways that are nearly the same */
 name_of_c()                                     /* 109 */
 {
@@ -450,6 +465,7 @@ main(argc, argv) int argc; char *argv[];
     case 72: store_name(); break;
     case 58: run_well(); break;
     case 109: name_of_c(); break;
+    case 108: long_leaf(); break;
     case 24: no_network(); break;
     case 128: InterpretString(".compatible", 11); full_directory(); break;
     }
