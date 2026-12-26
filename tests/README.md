@@ -57,6 +57,8 @@ python tests/run.py
 2. For each case and each version of Panos, `run.py` makes a copy of the disc, starts a new emulator from it, and types that command. The cases can't disturb each other, even when Acorn's Panos stops or damages its memory.
 3. It compares what was written with `EXPECTED`.
 
+A case in `MASTERS` runs on a Master 128 instead, with ADFS 1.40 in place of its own. Its clock starts at the time given there, and runs at the speed of the emulator.
+
 A case that stops Acorn's Panos has no last line `done`, and takes until the time limit. Only the first lines of what it wrote are shown.
 
 ## Adding a case

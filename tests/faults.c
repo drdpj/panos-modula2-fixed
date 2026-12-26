@@ -43,6 +43,13 @@ extern int ControlEventVariable() asm;
 extern int OSByte() asm;
 extern int OSWord() asm;
 extern int Stop() asm;
+extern int BinaryTimeOfStandardTime() asm;
+extern int BinaryTimeOfTextualTime() asm;
+extern int StandardTimeOfBinaryTime() asm;
+extern int TextualTimeOfBinaryTime() asm;
+extern int SetBinaryTime() asm;
+extern int StandardTime() asm;
+extern int Date() asm;
 
 #define GUARD 0x55
 
@@ -682,6 +689,86 @@ other_event()                                   /* 85 */
     printf("then other %d, lost %d\n", others, wrong);
 }
 
+struct stamp { unsigned low, high; };
+
+try_time(text) char *text;                      /* a standard time has 22 characters, and the other kind 18 */
+{
+    int r, n, length;
+    char out[24];
+    struct stamp s;
+    for (length = 0; text[length] != 0; length++) ;
+    if (length == 22) r = BinaryTimeOfStandardTime(&s, text, length);
+    else r = BinaryTimeOfTextualTime(&s, text, length);
+    if (r < 0) {
+        printf("%s: %X\n", text, r & 0x8FFFFFFF);
+        return;
+    }
+    n = 0;
+    r = StandardTimeOfBinaryTime(out, 23, &n, &s);
+    out[n] = 0;
+    printf("%s: %X %08X, %s", text, s.high, s.low, r < 0 ? "none" : out);
+    r = TextualTimeOfBinaryTime(out, 23, &n, &s);
+    out[n] = 0;
+    printf(", %s\n", r < 0 ? "none" : out);
+}
+
+standard_times()                                /* 78 */
+{
+    try_time("1910-01-01 00:00:00.00");
+    try_time("1986-02-17 11:23:12.14");
+    try_time("1999-12-31 23:59:59.99");
+    try_time("2000-01-01 00:00:00.00");
+    try_time("2000-02-29 12:00:00.00");
+    try_time("2026-12-23 12:34:56.78");
+    try_time("2099-12-31 23:59:59.99");
+}
+
+bad_times()                                     /* 178: these are refused, as before */
+{
+    try_time("1909-12-31 23:59:59.99");
+    try_time("1826-12-23 12:34:56.78");
+    try_time("2001-02-29 12:00:00.00");
+    try_time("2100-01-01 00:00:00.00");
+    try_time("29 Feb 01 12:00:00");
+}
+
+textual_times()                                 /* 278 */
+{
+    try_time("01 Jan 80 00:00:00");
+    try_time("31 Dec 99 23:59:59");
+    try_time("29 Feb 00 12:00:00");
+    try_time("23 Dec 26 12:34:56");
+    try_time("31 Dec 79 23:59:59");
+}
+
+today()                                         /* 54, on a Master */
+{
+    int r, n;
+    char out[24];
+    r = StandardTime(out, 23, &n);
+    out[10] = 0;
+    printf("today %X, %s\n", r & 0x8FFFFFFF, r < 0 ? "none" : out);
+}
+
+pass_midnight()                                 /* 378 */
+{
+    int r, n, i;
+    char out[24];
+    struct stamp s;
+    BinaryTimeOfStandardTime(&s, "1999-12-31 23:59:59.50", 22);
+    printf("set %X\n", SetBinaryTime(&s));
+    for (i = 0; i < 1000; i++) {
+        r = StandardTime(out, 23, &n);
+        if (r < 0 || out[0] == '2') break;
+        pause(1000);
+    }
+    out[10] = 0;
+    printf("then %X, %s\n", r & 0x8FFFFFFF, r < 0 ? "none" : out);
+    r = Date(out, 23, &n);
+    out[9] = 0;
+    printf("date %X, %s\n", r & 0x8FFFFFFF, r < 0 ? "none" : out);
+}
+
 main(argc, argv) int argc; char *argv[];
 {
     int n, i;
@@ -725,6 +812,11 @@ main(argc, argv) int argc; char *argv[];
     case 287: overflow(); tell_lost(); overflow(); break;   /* lost before anything asks to be told */
     case 387: XRun("adfs::0.$.t.faults-rif", 22, "487", 3); tell_lost(); overflow(); break;
     case 487: stopping = 1; tell_lost(); overflow(); break; /* ends with a full queue */
+    case 54: case 154: case 254: today(); break;
+    case 78: standard_times(); break;
+    case 178: bad_times(); break;
+    case 278: textual_times(); break;
+    case 378: pass_midnight(); break;
     case 128: InterpretString(".compatible", 11); full_directory(); break;
     }
     printf("done %d\n", n);
