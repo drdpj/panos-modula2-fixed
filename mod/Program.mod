@@ -271,8 +271,8 @@ BEGIN
 END Run;
 
 (* Returns what the program ended with. A program that ends with an error signals it again here.
-   FAULT: this never returns after a program that ended well. Its last instruction stops
-   the caller, as the Modula-2 had no RETURN. Acorn: 10E6E *)
+   FIXED (#58): this returns after a program that ended well. There was no RETURN, and then the
+   compiler's last instruction stops the caller. Acorn: 10E6E *)
 PROCEDURE XRun(ProgramName: ARRAY OF CHAR;
                 ArgumentString: ARRAY OF CHAR): CARDINAL;
 VAR
@@ -281,7 +281,8 @@ BEGIN
     result := Run (ProgramName, ArgumentString);
     IF result < 0 THEN
         SystemSignal (result, 4)
-    END
+    END;
+    RETURN result
 END XRun;
 
 (* Acorn: 10E92 *)
