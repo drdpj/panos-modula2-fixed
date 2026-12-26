@@ -987,8 +987,8 @@ END Close;
 (* FAULT: a stream can be moved past the end of its file. What is written then comes after bytes
    that may be anything, and IOBytesOutstanding gives a very large number.
 
-   FAULT: IOBlockRead never ends if the stream is at the end of a file whose last extent has room
-   left.
+   FIXED (#74): IOBlockRead ends at the end of the file, as IORead does. It never ended there if the
+   last extent had room left, as it went on reading no bytes.
    Acorn: 161F6 *)
 PROCEDURE StoreStream (stream : StreamBlockPtr; operation : StreamOperation; argument : WORD) :
     INTEGER;
@@ -1069,7 +1069,7 @@ BEGIN
                 WITH OpenFiles [stream^.File.Number] DO
                     REPEAT
                         place := FindOffset (Offset, File, extent, atEnd, FALSE);
-                        IF atEnd THEN
+                        IF atEnd OR (Offset >= Length) THEN
                             place := IOError (EndFile)
                         END;
                         IF place >= 0 THEN

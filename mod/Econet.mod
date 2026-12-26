@@ -9,6 +9,9 @@ FROM File IMPORT FileErrorAbout;
 FROM Strings IMPORT FindC, LengthC;
 FROM TimeAndDate IMPORT BinaryTimeOfParts, SetBinaryTime, TimeStamp;
 
+CONST
+    NotClaimed = 255; (* what the BBC Micro gives if nothing answers an OSBYTE *)
+
 TYPE
     Text = ARRAY [0..7] OF CHAR;
 
@@ -17,8 +20,8 @@ VAR
 
 (* Sends up to 8 bytes to every machine. Returns 0, or what went wrong.
 
-   FAULT: if there is no Econet, nothing answers the OSBYTE, so bit 7 of the answer stays set and
-   this never ends.
+   FIXED (#24): this fails if there is no Econet. Nothing answers the OSBYTE then, so bit 7 of the
+   answer stays set, and this never ended.
    Acorn: 13778 *)
 PROCEDURE Transmit (control, port : CARDINAL; data : ARRAY OF CHAR; length : CARDINAL) : INTEGER;
 VAR
@@ -46,7 +49,7 @@ BEGIN
     REPEAT
         result := TKCALL (6, 50, 0);
         status := REGISTER (2)
-    UNTIL NOT (7 IN BITSET (status));
+    UNTIL NOT (7 IN BITSET (status)) OR (status = NotClaimed);
     IF 6 IN BITSET (status) THEN
         RETURN status MOD 8 + 1
     END;
