@@ -26,9 +26,15 @@ OURS = m2.PLACE / 'PanData'
 PROGRAM = m2.PLACE / 'faults-rif'
 FOLDER = '$.t'
 MACHINES = int(os.environ.get('MACHINES', 6))  # that run at once
+# Before a C program gets to main, Acorn's library ends two texts with a zero, at a length that it never set. So the
+# zero can go anywhere, also into Panos (issue 31 of rob-smallshire/acorn-32016-notes). Here it isn't written.
+LOAD = bytes.fromhex('D7C16C')  # MOVD -20(FP), R7
+STRAY_ZERO = LOAD + bytes.fromhex('5CE0C7BEDC')  # MOVQB 0, -292(FP)[R7:B]
+NOP = b'\xa2'
 LINES = 8  # to show of what a case wrote: a Panic can write hundreds
 NO_CHANGE = '0 changed after'
 LOW = '0 changed at the start of memory'
+TOO_LONG = ['+++ User string result buffer is too small', '+++ Detected by module Parameter']
 EXPECTED = {
     62: ['top 0', 'apart 1', 'second 0', 'third 0'],
     44: ['all 1', 'same stream twice 0, then F0303E06'],
@@ -48,7 +54,18 @@ EXPECTED = {
     275: [f'some fail 1, some work 1, 0 wrong, {LOW}'],
     28: [f'files 1, some fail 1, some work 1, 0 wrong, {LOW}'],
     128: [f'files 1, some fail 1, some work 1, 0 wrong, {LOW}'],
+    74: [
+        f'all 80303E09, 15 bytes, az, {NO_CHANGE}',
+        'more 80303E09, 0 bytes',
+        'part 0, 4 bytes, jz',
+    ],
+    72: ['16 letters 0', 'back 0', '17 letters 80F0FE13', 'still there 0'],
+    58: ['done 0', 'came back 0'],
+    24: ['first 80F0FE24', 'again 80F0FE24'],
+    3: [*TOO_LONG, *TOO_LONG, 'alive'],
 }
+LONG = 'a' * 130
+TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive']}  # for a case that needs the prompt
 
 
 def start(image, panos):
@@ -87,7 +104,10 @@ def build():
         said = commands(image, 'cc faults', 'link faults c,pas')
         print('\n'.join(said))
         m2.disc('get', image, FOLDER + '._rif.faults', temporary, '--replace')
-        shutil.copy(folder / 'faults', PROGRAM)
+        content = (folder / 'faults').read_bytes()
+        if content.count(STRAY_ZERO) != 2:
+            sys.exit('The C library is another one: look at STRAY_ZERO')
+        PROGRAM.write_bytes(content.replace(STRAY_ZERO, LOAD + NOP * 5))
 
 
 def try_case(panos, case):
@@ -99,7 +119,7 @@ def try_case(panos, case):
         (folder / 'hi').write_bytes(b'$ .echo hello\n')
         m2.disc('put', image, folder / 'faults', FOLDER + '._rif')
         m2.disc('put', image, folder / 'hi', FOLDER + '._cmd')
-        return commands(image, f'faults {case}')[0]
+        return '\n'.join(commands(image, *TYPED.get(case, [f'faults {case}'])))
 
 
 def main(cases):
@@ -113,7 +133,8 @@ def main(cases):
         both = {c: [pool.submit(try_case, p, c) for p in (ACORNS, OURS)] for c in cases}
         for case, (theirs, ours) in both.items():
             theirs, ours = theirs.result(), ours.result()
-            good = ours.splitlines() == EXPECTED.get(case, []) + [f'done {case}']
+            last = [] if case in TYPED else [f'done {case}']
+            good = ours.splitlines() == EXPECTED.get(case, []) + last
             bad += not good
             print(f"== {case}: {'right' if good else 'WRONG'}")
             for name, text in (("Acorn's", theirs), ('ours', ours)):
