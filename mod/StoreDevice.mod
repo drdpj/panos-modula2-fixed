@@ -584,7 +584,8 @@ END WholePath;
 
    FAULT: a directory can be renamed to a name inside itself, and is then lost.
 
-   FAULT: a new name of more than 16 characters stops the program with a range error.
+   FIXED (#72): a new name of more than 16 characters is an error. It stopped the program with a
+   range error.
    Acorn: 158A4 *)
 PROCEDURE StoreDriver (operation : DeviceOperation; name, data : ARRAY OF CHAR;
                        interface : DevInterfaceP) : INTEGER;
@@ -767,6 +768,8 @@ BEGIN
                             IF result # 0 THEN
                                 CopySC (interface^.NewName.Data, path);
                                 result := FileErrorAbout (FileAlreadyExists, path)
+                            ELSIF LengthC (path) > HIGH (file^.Name) + 1 THEN
+                                result := FileErrorAbout (BadFileName, path)
                             ELSE
                                 IF directory # newDirectory THEN
                                     IF directory^.Contents = file THEN
