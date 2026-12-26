@@ -598,6 +598,43 @@ press_escape()                                  /* 186 */
     printf("still here\n");
 }
 
+int screens;
+
+/* the screen's events: x is how many there were since the last call */
+hold_first(a, x) int a, x;
+{
+    called++;
+    screens += x;
+    if (called == 1) wait_for(ENOUGH);
+    if (stopping) Stop(0);
+}
+
+count_screens()                                 /* 115 */
+{
+    counted = called = screens = 0;
+    ControlEventVariable(VSYNC, 1, &counted, 0);
+    DeclareEventHandler(hold_first, VSYNC, 2, 0);
+    SetEventStatus(VSYNC, 1);
+    wait_for(ENOUGH);
+    pause(3000);
+    SetEventStatus(VSYNC, 0);
+    ControlEventVariable(VSYNC, 3, &counted, 0);
+    RemoveEventHandler(hold_first, VSYNC, 0);
+    printf("few calls %d, all counted %d\n", called > 1 && called < counted / 2, screens == counted);
+}
+
+/* events come before there is a handler */
+early_screens()                                 /* 215 */
+{
+    counted = 0;
+    ControlEventVariable(VSYNC, 1, &counted, 0);
+    SetEventStatus(VSYNC, 1);
+    wait_for(5);
+    printf("came %d\n", counted >= 5);
+    SetEventStatus(VSYNC, 0);
+    ControlEventVariable(VSYNC, 3, &counted, 0);
+}
+
 /* writes a byte in the BBC's memory */
 poke(address, value) int address, value;
 {
@@ -680,6 +717,10 @@ main(argc, argv) int argc; char *argv[];
     case 86: unwanted_events(); break;
     case 186: press_escape(); break;
     case 87: overflow(); break;
+    case 115: count_screens(); count_screens(); break;
+    case 215: early_screens(); count_screens(); break;
+    case 315: XRun("adfs::0.$.t.faults-rif", 22, "415", 3); count_screens(); break;
+    case 415: stopping = 1; count_screens(); break;         /* ends with one in the queue */
     case 187: tell_lost(); overflow(); overflow(); break;
     case 287: overflow(); tell_lost(); overflow(); break;   /* lost before anything asks to be told */
     case 387: XRun("adfs::0.$.t.faults-rif", 22, "487", 3); tell_lost(); overflow(); break;

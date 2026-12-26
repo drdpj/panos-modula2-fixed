@@ -29,6 +29,7 @@ MACHINES = int(os.environ.get('MACHINES', 6))  # that run at once
 LINES = 8  # to show of what a case wrote: a Panic can write hundreds
 NO_CHANGE = '0 changed after'
 LOW = '0 changed at the start of memory'
+SCREENS = 'few calls 1, all counted 1'
 QUEUE_TOLD = 'called 16, told 1, all accounted for 1'  # one of the queue's 16 places says that some are lost
 TOO_LONG = ['+++ User string result buffer is too small', '+++ Detected by module Parameter']
 EXPECTED = {
@@ -64,6 +65,9 @@ EXPECTED = {
     85: ['other 1, lost 0', 'then other 1, lost 0'],
     86: ['came 1, from before the handler 0', 'after it 1'],
     186: ['handler 1', '+++ Fatal event: Escape', '+++ Detected by module Event', 'alive'],
+    115: [SCREENS] * 2,
+    215: ['came 1', SCREENS],
+    315: [SCREENS],
     87: ['called 17, told 0, all accounted for 0'],
     187: [QUEUE_TOLD] * 2,
     287: ['called 17, told 0, all accounted for 0', QUEUE_TOLD],
