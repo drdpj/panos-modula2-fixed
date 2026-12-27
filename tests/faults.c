@@ -35,6 +35,7 @@ extern int SetFileOffset() asm;
 extern int GetFileOffset() asm;
 extern int SFlushOutput() asm;
 extern int EndOfFile() asm;
+extern int GetErrorInformation() asm;
 extern int BytesOutstanding() asm;
 extern int BlockRead() asm;
 extern int BlockWrite() asm;
@@ -455,6 +456,149 @@ none_selected()                                 /* 136 */
     q = BlockWrite(&b, 10, area);
     SelectOutput(old);
     printf("none: read %X, %d, written %X, %d\n", r, a, q, b);
+}
+
+/* decodes some arguments again and again. Returns how many bytes of the heap each time takes for good. A few
+   that come and go, as the heap is divided in another way, don't count */
+int lost_by(keys, text, times, result) char *keys, *text; int times, *result;
+{
+    int i, args, before;
+    for (i = 0; i < times + 6; i++) {
+        if (i == 6) before = room();            /* by then the texts of 5 errors are kept */
+        *result = DecodeInit(&args, keys, length(keys), text, length(text));
+        if (*result >= 0) DecodeEnd(args);
+    }
+    return (before - room()) / times;
+}
+
+try_lost(keys, text) char *keys, *text;
+{
+    int lost, r;
+    lost = lost_by(keys, text, 40, &r);
+    printf("%s: %s: %s, lost %d\n", keys, text, r < 0 ? "refused" : "taken", lost);
+}
+
+give_back()                                     /* 12, 14, 19, 21, 22 */
+{
+    try_lost("a/3", "x");
+    try_lost("a[one]", "two");
+    try_lost("a,b/l", "one -b two three");
+    try_lost("a/r", "-a two three");
+    try_lost("a/n", "-noa");
+    CloseStream(make("store:one-c", 5));
+    try_lost("a/e-c", "store:one");
+}
+
+give_back_errors()                              /* 16, and the word that there is no place for */
+{
+    try_lost("abc/z", "x");
+    try_lost("a[one/3", "x");
+    try_lost("a/e-c[store:none", "x");
+    try_lost("a", "one two");
+    try_lost("a", "one,two");
+}
+
+give_back_full()                                /* 15 */
+{
+    int n, r, failed, good, lost, count;
+    CloseStream(make("store:one-c", 5));
+    failed = good = lost = count = 0;
+    for (n = 380; n <= 540; n += 40) {
+        leave(n);
+        if (lost_by("a/e-c,b/3[one],d/k", "store:one two,three -d four", 30, &r) != 0) lost++;
+        if (r < 0) failed++;
+        else good++;
+        count += restore();
+    }
+    printf("some fail %d, some work %d, %d lost some, %d changed at the start of memory\n",
+           failed > 0, good > 0, lost, count);
+}
+
+/* writes the number of an error in what the user typed, and the text that is kept with it */
+say_error(r) int r;
+{
+    int n, len;
+    char text[80];
+    n = GetErrorInformation(text, 80, &len, r);
+    if (n < 0) len = 0;
+    text[len] = 0;
+    printf("%s %d (%s)", r < 0 ? "error" : "result", r & 0xFF, text);
+}
+
+/* decodes some arguments, and writes the first value of a and of b */
+values_of(keys, text) char *keys, *text;
+{
+    int r, args, len, i;
+    char value[80], name[2];
+    printf("%s: %s:", keys, text);
+    r = DecodeInit(&args, keys, length(keys), text, length(text));
+    if (r < 0) {
+        printf(" ");
+        say_error(r);
+    } else {
+        name[1] = 0;
+        for (i = 0; i < 2; i++) {
+            name[0] = 'a' + i;
+            if (GetStringArg(value, 79, &len, name, 1, 1, args) < 0) continue;
+            value[len] = 0;
+            printf(" %s=%s", name, value);
+        }
+        DecodeEnd(args);
+    }
+    printf("\n");
+}
+
+whole_name()                                    /* 9 */
+{
+    values_of("Abc/k,Abd/k,A/k", "-a one");
+    values_of("Abc/k,A/k,Abd/k", "-a one");
+    values_of("Abc/k,Abd/k,B", "-a one");
+}
+
+lost_information()                              /* 10 */
+{
+    int r, args, len;
+    char value[80];
+    DecodeInit(&args, "a", 1, "one", 3);
+    soil();
+    r = GetStringArg(value, 80, &len, "nobody", 6, 1, args);
+    say_error(r);
+    r = GetStringArg(value, 80, &len, "a", 1, 9, args);
+    printf(", ");
+    say_error(r);
+    printf("\n");
+    DecodeEnd(args);
+}
+
+no_elements()                                   /* 11 */
+{
+    int r, args, len;
+    DecodeInit(&args, "a,b", 3, "'' x", 4);
+    fill(20);
+    len = 77;
+    r = GetStringArg(area, 0, &len, "a", 1, 1, args);
+    printf("empty %X, length %d, %d changed\n", r, len, changed(0, 20));
+    r = GetStringArg(area, 0, &len, "b", 1, 1, args);
+    printf("other refused %d, %d changed\n", r < 0, changed(0, 20));
+    r = GetStringArg(area, 5, &len, "b", 1, 1, args);
+    printf("room %X, length %d, %s\n", r, len, area);
+    DecodeEnd(args);
+}
+
+last_comma()                                    /* 17 */
+{
+    values_of("a/3", "x,");
+    values_of("a/3,b/k", "x,-b y");
+    values_of("a", "x y");
+    values_of("a,b/k", "- x");
+}
+
+dash_inside()                                   /* 20 */
+{
+    values_of("a/l,by/k", "stand-by me");
+    values_of("a/l,by/k", "stand -by me");
+    values_of("a/l,by/k", "-a stand -other -by me");
+    values_of("a/l,by/k", "'stand'  -by me");
 }
 
 delete_open()                                   /* 66 */
@@ -964,6 +1108,14 @@ main(argc, argv) int argc; char *argv[];
     case 34: past_end(); break;
     case 36: refused(); break;
     case 136: none_selected(); break;
+    case 12: give_back(); break;
+    case 15: give_back_full(); break;
+    case 16: give_back_errors(); break;
+    case 9: whole_name(); break;
+    case 10: lost_information(); break;
+    case 11: no_elements(); break;
+    case 17: last_comma(); break;
+    case 20: dash_inside(); break;
     case 66: delete_open(); break;
     case 70: load_open(); break;
     case 170: load_long(); break;
