@@ -131,14 +131,15 @@ END IsValid;
 
 (* Finds the keyword that a word names.
 
-   FAULT: a word that is short for two names is an error even if it is the whole of a later one.
-   Acorn: 0E729 *)
+   FIXED (#9): a word that is short for two names isn't an error if it is the whole of another one,
+   wherever that is. It was, unless that came before the second. Acorn: 0E729 *)
 PROCEDURE FindKeyword (word : String; keywords : KeywordP; VAR keyword : KeywordP;
                        VAR error : INTEGER) : BOOLEAN;
 VAR
     errorProc : ErrorProc;
     candidate : KeywordP;
     short : KeywordP;
+    ambiguous : BOOLEAN;
 
     (* Compares a word with each of a keyword's names. There is a '=' between them. Acorn: 0E694
        *)
@@ -194,6 +195,7 @@ VAR
 BEGIN
     errorProc := ErrorProc (UserError);
     short := NIL;
+    ambiguous := FALSE;
     candidate := keywords;
     WHILE candidate # NIL DO
         CASE MatchNames (candidate^.Names, word, 0) OF
@@ -204,14 +206,16 @@ BEGIN
                 IF short = NIL THEN
                     short := candidate
                 ELSE
-                    error := errorProc (37, word, LengthS (word));
-                    RETURN FALSE
+                    ambiguous := TRUE
                 END
         |   NoName :
         END;
         candidate := candidate^.Next
     END;
-    IF short # NIL THEN
+    IF ambiguous THEN
+        error := errorProc (37, word, LengthS (word));
+        RETURN FALSE
+    ELSIF short # NIL THEN
         keyword := short;
         RETURN TRUE
     ELSE
@@ -244,8 +248,8 @@ END FindArgument;
 (* Gets a value. If it is one that was wrong, returns its error, with the information that was
    kept.
 
-   FAULT: an error in finding the argument has no value, so its information is replaced by what a
-   pointer that was never set leads to.
+   FIXED (#10): an error in finding the argument has no value, so it keeps its own information. That
+   was replaced by what a pointer that was never set leads to.
    Acorn: 0E829 *)
 PROCEDURE GetValue (arguments : DecodedInformation; VAR name : ARRAY OF CHAR; index : CARDINAL;
                     types : ArgumentTypeSet; VAR value : ValueR;
@@ -266,7 +270,10 @@ BEGIN
             IF keyword^.Type = FileType THEN
                 information := keyword^.Values.Files^ [index - 1]
             END;
-            RETURN value.Error
+            IF value.Error < 0 THEN
+                RETURN SetErrorInformation (value.Error, value.StringValue^)
+            END;
+            RETURN 0
         END
     END;
     RETURN result
@@ -274,13 +281,17 @@ END GetValue;
 
 (* Copies a string to a program's array, with a zero byte at the end if there is room.
 
-   FAULT: for an array without any elements it writes that byte too. Acorn: 0E8A9 *)
+   FIXED (#11): it writes nothing to an array without any elements. It wrote that byte there too.
+   Acorn: 0E8A9 *)
 PROCEDURE GiveText (string : String; VAR value : ARRAY OF CHAR; VAR length : CARDINAL) : INTEGER;
 VAR
     i : CARDINAL;
 BEGIN
     IF LengthS (string) > (HIGH (value) + 1) THEN
         RETURN NoRoomForResult (ArgumentUserFacility)
+    ELSIF HIGH (value) + 1 = 0 THEN (* the array has no elements *)
+        length := 0;
+        RETURN 0
     END;
     FOR i := 0 TO HIGH (value) DO
         value [i] := string^ [i];
@@ -320,12 +331,15 @@ BEGIN
     END
 END SetErrorWithText;
 
-(* The same, for a message that has a word in it. Acorn: 0E964 *)
+(* The same, for a message that has a word in it. There may be none, as after a '-' on its own.
+   Acorn: 0E964 *)
 PROCEDURE SetErrorWithString (code : CARDINAL; string : String);
 VAR
     errorProc : ErrorProc;
 BEGIN
-    IF Ok () THEN
+    IF string = NIL THEN
+        SetError (code)
+    ELSIF Ok () THEN
         IF WhoseText = ArgumentKeyFacility THEN
             errorProc := ErrorProc (KeyError)
         ELSE
@@ -1000,9 +1014,9 @@ VAR
                 RETURN Ok ()
     END ParseKeys;
 
-    (* Reads what the user typed. Returns FALSE after an error.  FAULT: for a comma at the end,
-       the error should be NothingAfterComma. The one there is needs a word, and there is none.
-       Acorn: 0F70E *)
+    (* Reads what the user typed. Returns FALSE after an error.  FIXED (#17): for a comma at
+       the end, the error is that nothing comes after it. The one before needs a word, and there is
+       none. Acorn: 0F70E *)
     PROCEDURE ParseText () : BOOLEAN;
     VAR
                 start : CARDINAL;
@@ -1046,7 +1060,7 @@ VAR
 
            FIXED (#19): the word that was there is given back. It wasn't.
 
-           FAULT: a '-' inside a word counts too, so the text can end too early.
+           FIXED (#20): only a '-' that begins a word can end the text. One inside a word did too.
            Acorn: 0F499 *)
         PROCEDURE TakeText (type : TypeOfArgument; VAR text : String);
         VAR
@@ -1075,7 +1089,7 @@ VAR
                                     SkipSpace;
                                     IF Next (ch) THEN
                                     INC (words);
-                                    IF ch = "-" THEN
+                                    IF (ch = "-") AND ((words = 1) OR (LastOffset # end)) THEN
                                         IF ReadWord (TRUE, "  ", word) AND Find (word, FALSE, named,
                                             error) THEN
                                             Offset := end;
@@ -1252,7 +1266,7 @@ VAR
                     END
                 END;
                 IF afterComma THEN
-                    SetErrorWithString (24, word)
+                    SetError (38)
                 END;
                 IF (next # NIL) AND (next^.Type = RestType) AND (start # Offset) THEN
                     TakeText (RestType, word);
@@ -1802,7 +1816,7 @@ BEGIN
     result := GetValue (DecodedArguments, Keyword, Index, ArgumentTypeSet{FileType}, value,
         Information);
     IF result < 0 THEN
-        RETURN SetErrorInformation (result, value.StringValue^)
+        RETURN result
     END;
     RETURN GiveText (value.StringValue, Value, ValueLength)
 END GetFileArg;
@@ -1822,7 +1836,7 @@ BEGIN
     result := GetValue (DecodedArguments, ArgumentName, Index, ArgumentTypeSet{FileType, RestType,
         LiteralType, StringType}, value, noFile);
     IF result < 0 THEN
-        RETURN SetErrorInformation (result, value.StringValue^)
+        RETURN result
     END;
     RETURN GiveText (value.StringValue, Arg, ArgLength)
 END GetStringArg;
@@ -1872,7 +1886,7 @@ BEGIN
     result := GetValue (DecodedArguments, ArgumentName, Index, ArgumentTypeSet{IntegerType}, value,
         noFile);
     IF result < 0 THEN
-        RETURN SetErrorInformation (result, value.StringValue^)
+        RETURN result
     END;
     Arg := INTEGER (value.StringValue);
     RETURN result
@@ -1891,7 +1905,7 @@ BEGIN
     result := GetValue (DecodedArguments, ArgumentName, Index, ArgumentTypeSet{CardinalType},
         value, noFile);
     IF result < 0 THEN
-        RETURN SetErrorInformation (result, value.StringValue^)
+        RETURN result
     END;
     Arg := CARDINAL (value.StringValue);
     RETURN result
@@ -1910,7 +1924,7 @@ BEGIN
     result := GetValue (DecodedArguments, ArgumentName, Index, ArgumentTypeSet{BooleanType}, value,
         noFile);
     IF result < 0 THEN
-        RETURN SetErrorInformation (result, value.StringValue^)
+        RETURN result
     END;
     Arg := value.BooleanValue;
     RETURN result
