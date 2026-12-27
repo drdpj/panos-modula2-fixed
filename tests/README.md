@@ -74,7 +74,7 @@ The number is that of the issue. If one issue needs several cases, add 100, 200 
 
 It may be a mistake, so find out why. Some things depend only on how large Panos is, though, and those aren't. An error message can have an address in it. And after some errors, Pascal's library writes a trace of the stack on every version of Panos that was tried except Acorn's 1.40. To see whether a fix is to blame, build the replica, and try the same on that. The commands here were chosen so that they don't depend on it.
 
-**C programs are the worst for this.** Before `main`, Acorn's C library writes a zero at a place that it never set, which can be inside Panos. What that does depends on the sizes of Panos and of the program. It once made a Panos of 124,312 bytes end after a program, and the replica did the same when it was padded to that size. It can end Acorn's 1.40 too. Our Panos prevents it since #109, and `programs.py` takes it out of the C program that it runs, so that Acorn's goes on as well.
+**C programs are the worst for this.** Before `main`, Acorn's C library writes a zero at a place that it never set, which can be inside Panos. What that does depends on the sizes of Panos and of the program. It once made a Panos of 124,312 bytes end after a program, and the replica did the same when it was padded to that size. It can end Acorn's 1.40 too. Our Panos prevents it since #109. So that Acorn's goes on as well, `run.py` takes it out of `faults` for Acorn's Panos, and `programs.py` for both. Without that, Acorn's ran `faults` again and again once it had grown to a certain size.
 
 ## What isn't tested
 

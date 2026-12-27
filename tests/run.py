@@ -104,6 +104,7 @@ EXPECTED = {
         'a/l,by/k: -a stand -other -by me: a=stand -other b=me',
         "a/l,by/k: 'stand'  -by me: a=stand b=me",
     ],
+    57: ['printer 1', '+++ Fatal event: Escape', '+++ Detected by module Event', 'soon 1', 'done 157'],
     66: ['open 80F0FE16', 'closed 0'],
     70: [f'open 2, {NO_CHANGE} the buffer', 'no room 80F0FE12', f'closed 1, av, {NO_CHANGE}'],
     170: [f'long 1, 0 wrong, {NO_CHANGE}'],
@@ -170,7 +171,7 @@ EXPECTED = {
     378: ['set 0', 'then 0, 2000-01-01', 'date 0, 01 Jan 00'],
 }
 LONG = 'a' * 130
-TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive']}  # for a case that needs the prompt
+TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive'], 57: ['faults 57', 'faults 157']}  # at the prompt
 
 MASTERS = {  # for a case that needs a Master: what its clock says
     54: '2026-12-23T12:34',
@@ -219,12 +220,25 @@ def build():
         shutil.copy(folder / 'faults', PROGRAM)
 
 
+def without_stray_zero(program):
+    """Takes out the instruction of Acorn's C library that writes a zero at a length that it never set. It can end
+    Acorn's Panos, and ours is safe from it (#109). The second place that has it is right, as the length is set."""
+    load = bytes.fromhex('D7C16C')  # MOVD -20(FP), R7
+    store = bytes.fromhex('5CE0C7BEDC')  # MOVQB 0, -292(FP)[R7:B]
+    if program.count(load + store) != 2:
+        sys.exit('The C library is another one')
+    return program.replace(load + store, load + b'\xa2' * len(store), 1)
+
+
 def try_case(panos, case):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         folder = pathlib.Path(temporary)
         image = folder / 'disc.dat'
         start(image, panos)
-        shutil.copy(PROGRAM, folder / 'faults')
+        program = PROGRAM.read_bytes()
+        if panos == ACORNS and case != 109:
+            program = without_stray_zero(program)
+        (folder / 'faults').write_bytes(program)
         (folder / 'hi').write_bytes(b'$ .echo hello\n')
         m2.disc('put', image, folder / 'faults', FOLDER + '._rif')
         m2.disc('put', image, folder / 'hi', FOLDER + '._cmd')
@@ -244,11 +258,12 @@ def main(cases):
         for case, (theirs, ours) in both.items():
             theirs, ours = theirs.result(), ours.result()
             last = [] if case in TYPED else [f'done {case}']
-            good = ours.splitlines() == EXPECTED.get(case, []) + last
+            theirs, ours = ([l.strip() for l in text.splitlines()] for text in (theirs, ours))
+            good = ours == EXPECTED.get(case, []) + last
             bad += not good
             print(f"== {case}: {'right' if good else 'WRONG'}")
             for name, text in (("Acorn's", theirs), ('ours', ours)):
-                lines = text.splitlines()[:LINES] or ['(nothing)']
+                lines = text[:LINES] or ['(nothing)']
                 print(f'{name:>8}: ' + ('\n' + ' ' * 10).join(lines))
     return bad
 
