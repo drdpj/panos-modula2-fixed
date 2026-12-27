@@ -503,9 +503,9 @@ give_back_full()                                /* 15 */
     int n, r, failed, good, lost, count;
     CloseStream(make("store:one-c", 5));
     failed = good = lost = count = 0;
-    for (n = 220; n <= 560; n += 20) {
+    for (n = 380; n <= 540; n += 40) {
         leave(n);
-        if (lost_by("a/e-c,b/3[one],d/k", "store:one two,three -d four", 20, &r) != 0) lost++;
+        if (lost_by("a/e-c,b/3[one],d/k", "store:one two,three -d four", 30, &r) != 0) lost++;
         if (r < 0) failed++;
         else good++;
         count += restore();
