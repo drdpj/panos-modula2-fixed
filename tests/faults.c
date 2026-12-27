@@ -932,6 +932,7 @@ say_lost(a, x) int a, x;
 overflow()
 {
     counted = called = told = missing = 0;
+    adc(0);                                     /* the BBC starts with all of them on */
     ControlEventVariable(ADC, 1, &counted, 0);
     DeclareEventHandler(hold, ADC, 2, 0);
     SetEventStatus(ADC, 1);
