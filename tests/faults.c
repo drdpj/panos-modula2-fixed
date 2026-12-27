@@ -847,6 +847,14 @@ store_long_name()                               /* 64 */
     printf("16 letters %X, lost %d\n", error(r), (before - room()) / 8);
 }
 
+store_sixteen()                                 /* 124 */
+{
+    CloseStream(make("store:short", 5));
+    rename("store:short", "store:abcdefghijklmnop");
+    printf("write %X\n", error(FindOutput("store:abcdefghijklmnop", 22)));
+    is_there("store:abcdefghijklmnop");
+}
+
 /* writes whether there is such a file, and its length */
 is_there(name) char *name;
 {
@@ -1589,6 +1597,7 @@ main(argc, argv) int argc; char *argv[];
     case 52: names_outside(); break;
     case 53: partly_linked(); break;
     case 64: store_long_name(); break;
+    case 124: store_sixteen(); break;
     case 65: store_ten_open(); break;
     case 68: store_no_clock(); break;
     case 69: store_carets(); break;

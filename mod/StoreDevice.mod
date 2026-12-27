@@ -246,6 +246,15 @@ BEGIN
     END
 END FreeExtents;
 
+(* Checks that a file with this name could be made, and that it could then be opened. *)
+PROCEDURE CheckNew (name : ARRAY OF CHAR) : INTEGER;
+BEGIN
+    IF LengthC (name) > 15 THEN
+        RETURN FileErrorAbout (BadFileName, name)
+    END;
+    RETURN FindNumber ()
+END CheckNew;
+
 (* Makes a file with room for "size" bytes, or for as many as an extent has if that is negative.
    Then opens it, and returns its number.
 
@@ -264,10 +273,7 @@ BEGIN
     IF FindIn (directory, name) # 0 THEN
         RETURN FileErrorAbout (FileAlreadyExists, name)
     END;
-    IF LengthC (name) > 15 THEN
-        RETURN FileErrorAbout (BadFileName, name)
-    END;
-    result := FindNumber ();
+    result := CheckNew (name);
     IF result < 0 THEN
         RETURN result
     END;
@@ -501,8 +507,13 @@ BEGIN
     RETURN 0
 END CheckAttributes;
 
-(* Opens a file. For output, the size is as in Create. FIXED (#65): if too many files are open, a
-   file that is there already is kept. It was replaced by an empty one. Acorn: 1564A *)
+(* Opens a file. For output, the size is as in Create.
+
+   FIXED (#65): if too many files are open, a file that is there already is kept. It was replaced by
+   an empty one.
+
+   FIXED (#124): so is one with a name of 16 characters, which only renaming can give it. That can't
+   be made again, so there was an error, and the file was gone. Acorn: 1564A *)
 PROCEDURE Open (mode : OpenType; size : INTEGER; VAR number : CARDINAL; path : ARRAY OF CHAR) :
     INTEGER;
 VAR
@@ -547,7 +558,7 @@ BEGIN
                 result := CheckAttributes (file, {1, 3});
                 CopyCC (file^.Name, path);
                 IF result >= 0 THEN
-                    result := FindNumber ()
+                    result := CheckNew (path)
                 END;
                 IF result >= 0 THEN
                     result := Delete (directory, path)

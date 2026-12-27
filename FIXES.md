@@ -18,7 +18,7 @@ The faults that damaged memory, or made Panos hang or stop, came first. They are
 
 | | Issues |
 |---|---|
-| 1. Wrong data or behaviour | 5, 27, 30, 38, 124 |
+| 1. Wrong data or behaviour | 5, 27, 30, 38 |
 | 2. Leaks, messages and rare cases | 4, 7, 8, 23, 25, 26, 41, 42, 43, 55, 60, 77 |
 | 3. Could break programs | 1, 29, 39, 67, 82, 83 |
 | To be left as they are, as programs may rely on them | 2, 6, 13, 18 |
@@ -41,7 +41,7 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 | 57: Escape is never noticed while printing | fixed | fixed |
 | All the others | not fixed: the code with the fault is the same | some: see the list |
 
-**Fixed here:** 3, 9 to 12, 14 to 17, 19 to 22, 24, 28, 31, 32, 33, 34, 35, 36, 37, 40, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 61, 62, 64, 65, 66, 68, 69, 70, 71, 72, 73, 74, 75, 76, 78, 79, 80, 81, 85, 86, 87, 108, 109 and 115.
+**Fixed here:** 3, 9 to 12, 14 to 17, 19 to 22, 24, 28, 31, 32, 33, 34, 35, 36, 37, 40, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 61, 62, 64, 65, 66, 68, 69, 70, 71, 72, 73, 74, 75, 76, 78, 79, 80, 81, 85, 86, 87, 108, 109, 115 and 124.
 
 [The closed issues](https://github.com/drdpj/panos-modula2-fixed/issues?q=is%3Aissue+is%3Aclosed) are always up to date. 109 is a fault of Acorn's C library that Panos now makes harmless.
 
