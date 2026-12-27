@@ -397,7 +397,8 @@ END Empty;
    FIXED (#33): a stream that reads and writes can be moved to the end of the file, or past it.
    That gave the error for the end, though it had moved, unless the end was in the buffer.
 
-   FAULT: after moving past the end, the bytes outstanding are negative.
+   FIXED (#34): after moving past the end of a file that is all in the buffer, no bytes are
+   outstanding. The number was negative.
    Acorn: 0C600 *)
 PROCEDURE HostStream (stream : StreamBlockPtr; operation : StreamOperation; argument : WORD) :
     INTEGER;
@@ -447,9 +448,6 @@ VAR
        FIXED (#35): the place in the buffer can be past the bytes that were read, after writing to
        an update stream or moving past the end of a small file. Then nothing is copied from the
        buffer. The count was negative, and memory was copied without end.
-
-       FAULT: for a stream that is only for output, the count of what was done stays at what was
-       asked for.
        Acorn: 0C427 *)
     PROCEDURE ReadBlock (stream : StreamBlockPtr; to : String) : INTEGER;
     VAR
@@ -641,7 +639,11 @@ BEGIN
                 IF OpenMode = OpenOut THEN
                     result := OperationError
                 ELSIF UserFlag IN Status THEN
-                    Param := WORD (Buffer.ValidBytes - Buffer.Index)
+                    IF Buffer.Index < Buffer.ValidBytes THEN
+                        Param := WORD (Buffer.ValidBytes - Buffer.Index)
+                    ELSE
+                        Param := WORD (0)
+                    END
                 ELSE
                     result := FileArguments (length, 2, File);
                     IF result >= 0 THEN

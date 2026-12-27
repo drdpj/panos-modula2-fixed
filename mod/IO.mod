@@ -595,6 +595,17 @@ BEGIN
     RETURN SelectedInput^.Proc (SelectedInput, IOCurrentByte, 0)
 END CurrentByte;
 
+(* Returns how many bytes a stream has read or written. FIXED (#36): it is none if the stream can't
+   do that at all, or none is selected. The number that was asked for was left, as if all had been
+   done. *)
+PROCEDURE BytesDone (stream : StreamBlockPtr; result : INTEGER) : CARDINAL;
+BEGIN
+    IF (result = OperationError) OR (result = StreamError) THEN
+        RETURN 0
+    END;
+    RETURN CARDINAL (stream^.Param)
+END BytesDone;
+
 (* Acorn: 0E30B *)
 PROCEDURE BlockRead(VAR BytesInserted: CARDINAL;
                      BlockLength: CARDINAL; BufferAddress: ADDRESS): INTEGER;
@@ -604,7 +615,7 @@ BEGIN
     WITH SelectedInput^ DO
         Param := WORD (BlockLength);
         result := Proc (SelectedInput, IOBlockRead, BufferAddress);
-        BytesInserted := CARDINAL (Param)
+        BytesInserted := BytesDone (SelectedInput, result)
     END;
     RETURN result
 END BlockRead;
@@ -618,7 +629,7 @@ BEGIN
     WITH SelectedOutput^ DO
         Param := WORD (BlockLength);
         result := Proc (SelectedOutput, IOBlockWrite, BufferAddress);
-        BytesWritten := CARDINAL (Param)
+        BytesWritten := BytesDone (SelectedOutput, result)
     END;
     RETURN result
 END BlockWrite;
@@ -673,7 +684,7 @@ BEGIN
     ELSE
         stream^.Param := WORD (BlockLength);
         result := stream^.Proc (stream, IOBlockRead, BufferAddress);
-        BytesInserted := CARDINAL (stream^.Param);
+        BytesInserted := BytesDone (stream, result);
         RETURN result
     END
 END SBlockRead;
@@ -692,7 +703,7 @@ BEGIN
     ELSE
         stream^.Param := WORD (BlockLength);
         result := stream^.Proc (stream, IOBlockWrite, BufferAddress);
-        BytesWritten := CARDINAL (stream^.Param);
+        BytesWritten := BytesDone (stream, result);
         RETURN result
     END
 END SBlockWrite;
