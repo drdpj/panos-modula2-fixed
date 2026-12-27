@@ -142,6 +142,17 @@ EXPECTED = {
         'part 0, 4 bytes, jz',
     ],
     72: ['16 letters 0', 'back 0', '17 letters 80F0FE13', 'still there 0'],
+    49: [
+        'mine.Plain: 0, itself',
+        'mine.XPlain: 0, the one that signals',
+        'mine.Xray: 0, itself',
+        'mine.Xtwo: 0, itself',
+        'mine.XXtwo: 0, the one that signals',
+        'mine.XAlone: 80A04E02, (XAlone), not called',
+    ],
+    51: ['mine.Plain: 0, right 1', 'mine.Value: 0, 1234'],
+    52: ['mine.Value: 0, 1234', 'mine.Value: 80A04E00, (), 77', 'mine.Value: 80A04E00, (), 77'],
+    53: ["mine.Value: 80A04E02, (None), didn't run"],
     64: ['16 letters 80F0FE13, lost 0'],
     65: [
         'new 80F0FE17, made 80F0FE17, old 80F0FE17',

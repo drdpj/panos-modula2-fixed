@@ -19,6 +19,8 @@ extern int SetGlobalString() asm;
 extern int GetGlobalString() asm;
 extern int GetGlobalStringName() asm;
 extern int DeclareData() asm;
+extern int DeclareProc() asm;
+extern int Run() asm;
 extern int CallRunOrObey() asm;
 extern int Replace() asm;
 extern int IsWild() asm;
@@ -1396,10 +1398,151 @@ pass_midnight()                                 /* 378 */
     printf("date %X, %s\n", r & 0x8FFFFFFF, r < 0 ? "none" : out);
 }
 
+/* A small program in the format of the linker, for what the linker doesn't make. It has one module, with 8 links.
+   Its code calls the first of them, or puts it in "box". */
+#define NAMES 20                                /* words of names, at most */
+#define CODE 0
+#define DATA 1
+
+int image[128], names, name_place;
+int box;                                        /* where such a program leaves its answer */
+
+/* adds a name to those of the image, and returns which word of them it is */
+int add_name(name) char *name;
+{
+    int i, at;
+    char *text;
+    text = (char *) &image[name_place];
+    at = names;
+    text[at * 4] = length(name);
+    for (i = 0; name[i] != 0; i++) text[at * 4 + 1 + i] = name[i];
+    names += (length(name) + 4) / 4;
+    return at;
+}
+
+/* the word that stands for a name of a module */
+int symbol(module, name) char *module, *name;
+{
+    int at;
+    at = add_name(name);
+    return add_name(module) << 16 | at;
+}
+
+/* Runs the program, from store:, and writes what came of it. The first link is code or data with this name. If
+   "place" isn't 0, one of its variables is a symbol too, which nobody has declared. "cut" is how many words of
+   the names to leave out. */
+try_image(what, module, name, place, cut) int what, place, cut; char *module, *name;
+{
+    int i, p, s, r, done, code, total;
+    for (i = 0; i < 128; i++) image[i] = 0;
+    names = 0;
+    name_place = 34 + (place != 0);
+    p = name_place + NAMES;                     /* where the module is until the names are known */
+    image[0] = 0x22331480;
+    image[1] = 1;                               /* begins at the start of the code of module 1 */
+    image[2] = 1;
+    image[3] = 8;
+    image[12] = 16;                             /* bytes of code, */
+    image[13] = 4;                              /* of constants before the links, */
+    image[14] = 16;                             /* and of variables */
+    image[32] = 0x0234;                         /* the module's three addresses are in those sections */
+    image[33] = what == CODE ? 0x76 : 0x77;     /* links 0 and 1 are symbols */
+    image[p + 9] = symbol(module, name);
+    image[p + 10] = symbol("mine", "Box");
+    if (place != 0) {
+        image[9] = 1;                           /* one place is the symbol of a procedure */
+        image[p + 20] = symbol("mine", "None");
+    }
+    names = cut < names ? names - cut : 0;
+    image[11] = names * 4;
+    for (i = 0; i < 24; i++) image[name_place + names + i] = image[p + i];
+    p = name_place + names;
+    image[p] = 0;                               /* the variables, */
+    image[p + 1] = 4;                           /* the links after a word for the handler, */
+    image[p + 2] = image[p + 3] = 0;            /* and the code */
+    if (what == CODE) {
+        image[p + 4] = 0x00320022;              /* CXP 0; RXP 0 */
+    } else {
+        image[p + 4] = 0x0000B5A7;              /* ADDR EXT(0), EXT(1): puts link 0 where link 1 is */
+        image[p + 5] = 0x00320001;              /* RXP 0 */
+    }
+    image[p + 6] = image[p + 7] = 0;
+    image[p + 8] = 0;
+    if (place != 0) image[34] = (p + 20) * 4;
+    total = (p + 24) * 4;
+    s = FindOutput("store:small-rif", 15);
+    SBlockWrite(&done, s, total, image);
+    CloseStream(s);
+    box = 77;
+    r = Run("store:small", 11, "", 0);
+    printf("%s.%s: %X, ", module, name, error(r));
+    if (r < 0) {
+        GetErrorInformation(area, 60, &done, r);
+        area[done] = 0;
+        printf("(%s), ", area);
+    }
+}
+
+int same(n) int n; { return n; }              /* gives a procedure as a number */
+int was_called() { box = 1; return 0; }
+int signals() { box = 2; return 0; }
+
+try_call(module, name) char *module, *name;
+{
+    try_image(CODE, module, name, 0, 0);
+    printf(box == 1 ? "itself\n" : box == 2 ? "the one that signals\n" : "not called\n");
+}
+
+begins_with_x()                                 /* 49 */
+{
+    DeclareProc("mine", 4, "Plain", 5, was_called, signals);
+    DeclareProc("mine", 4, "Xray", 4, was_called, 0);
+    DeclareProc("mine", 4, "Xtwo", 4, was_called, signals);
+    DeclareProc("mine", 4, "Alone", 5, was_called, 0);
+    try_call("mine", "Plain");
+    try_call("mine", "XPlain");
+    try_call("mine", "Xray");
+    try_call("mine", "Xtwo");
+    try_call("mine", "XXtwo");
+    try_call("mine", "XAlone");
+}
+
+code_address()                                  /* 51 */
+{
+    int number, *entry;
+    number = same(was_called);                  /* its module, and how far it is from the start of that's code */
+    entry = (int *) (number & 0xFFFF);
+    DeclareProc("mine", 4, "Plain", 5, was_called, signals);
+    try_image(DATA, "mine", "Plain", 0, 0);
+    printf("right %d\n", box == entry[2] + (number >> 16 & 0xFFFF));
+    DeclareData("mine", 4, "Value", 5, 1234);
+    try_image(DATA, "mine", "Value", 0, 0);
+    printf("%d\n", box);
+}
+
+names_outside()                                 /* 52 */
+{
+    DeclareData("mine", 4, "Value", 5, 1234);
+    try_image(DATA, "mine", "Value", 0, 0);
+    printf("%d\n", box);
+    try_image(DATA, "mine", "Value", 0, 1);     /* the last name goes on after the end */
+    printf("%d\n", box);
+    try_image(DATA, "mine", "Value", 0, 99);    /* there are no names */
+    printf("%d\n", box);
+}
+
+partly_linked()                                 /* 53 */
+{
+    DeclareData("mine", 4, "Value", 5, 1234);
+    try_image(DATA, "mine", "Value", 1, 0);
+    printf("%s\n", box == 77 ? "didn't run" : "ran");
+}
+
 main(argc, argv) int argc; char *argv[];
 {
     int n, i;
     n = 0;
+    DeclareData("mine", 4, "Box", 3, &box);
     for (i = 0; argv[1][i] != 0; i++) n = n * 10 + argv[1][i] - '0';
     switch (n) {
     case 62: heap_top(); break;
@@ -1441,6 +1584,10 @@ main(argc, argv) int argc; char *argv[];
     case 28: full_directory(); break;
     case 74: store_end(); break;
     case 72: store_name(); break;
+    case 49: begins_with_x(); break;
+    case 51: code_address(); break;
+    case 52: names_outside(); break;
+    case 53: partly_linked(); break;
     case 64: store_long_name(); break;
     case 65: store_ten_open(); break;
     case 68: store_no_clock(); break;

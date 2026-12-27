@@ -98,7 +98,7 @@ A directory on an ADFS disc has room for 47 files. So the library modules are in
 What it makes of these isn't what they say:
 
 - **`s >= {...}` for a set gives a branch that looks at the wrong flags.** `Handler.Continue` has that fault.
-- **An address can be worked out from the wrong register**, as in one place in `Loader`, marked `FAULT:`.
+- **An address can be worked out from the wrong register**, as in one place in `Loader`. `CodeAddress` there is now written so that it isn't.
 - `ADR (x [i])`, and passing on a `VAR` parameter of an outer procedure, went wrong in Acorn's compiler of 1985. `acorn/m2c` has those put right (see above).
 
 The replica's page says [how a module was written from Acorn's code, and what the code shows about its source](https://github.com/drdpj/panos-modula2#writing-a-module). The programs in `tools/` for that, such as `draft.py` and `search.py`, came with the replica. Fixes don't need them.

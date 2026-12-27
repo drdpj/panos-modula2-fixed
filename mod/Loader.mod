@@ -370,56 +370,51 @@ BEGIN
     END
 END XDeclareProc;
 
-(* Finds a procedure in a module.
-
-   FAULT: a name that begins with X is always taken for the one that signals its errors. So a
-   procedure whose own name begins with X can only be found with another X in front, and it
-   needs to have been declared with one that signals. Acorn: 0381B *)
-PROCEDURE FindCode (name : ByteStringRef; module : ModuleListP; VAR proc : CARDINAL) : BOOLEAN;
+(* Looks for a procedure's name in a module, and says whether it is there. *)
+PROCEDURE FindCodeName (name : ByteStringRef; module : ModuleListP; VAR code : CodeListP) :
+    BOOLEAN;
 VAR
-    code : CodeListP;
     its : ByteStringRef;
-    xVersion : BOOLEAN;
-    length : CARDINAL;
-    wanted : ByteStringRef;
-    which : CARDINAL;
     found : BOOLEAN;
 BEGIN
-    xVersion := name^ [1] = "X";
-    length := ORD (name^ [0]);
-    IF xVersion THEN
-        DEC (length);
-        wanted := ADR (name^ [1]);
-        wanted^ [0] := CHAR (length)
-    ELSE
-        wanted := name
-    END;
     code := module^.CodeList;
     found := FALSE;
     WHILE NOT found AND (code # NIL) DO
         its := code^.Name;
-        IF (CHAR (length) = its^ [0]) AND (wanted^ [1] = its^ [1]) AND EqualTexts (wanted, its)
-            THEN
+        IF (name^ [0] = its^ [0]) AND (name^ [1] = its^ [1]) AND EqualTexts (name, its) THEN
             found := TRUE
         ELSE
             code := code^.Next
         END
     END;
-    IF xVersion THEN
-        wanted^ [0] := "X"
-    END;
-    IF found THEN
-        IF xVersion THEN
-            which := code^.XProc
-        ELSE
-            which := code^.Proc
-        END;
-        IF which = 0 THEN
-            RETURN FALSE
-        ELSE
-            proc := which;
+    RETURN found
+END FindCodeName;
+
+(* Finds a procedure in a module. A name that begins with X is that of the one that signals its
+   errors, if there is one.
+
+   FIXED (#49): if there isn't, it is looked for as it is. A procedure whose own name begins
+   with X could only be found with another X in front, and if it was declared with one that
+   signals. Acorn: 0381B *)
+PROCEDURE FindCode (name : ByteStringRef; module : ModuleListP; VAR proc : CARDINAL) : BOOLEAN;
+VAR
+    code : CodeListP;
+    wanted : ByteStringRef;
+    found : BOOLEAN;
+BEGIN
+    IF name^ [1] = "X" THEN
+        wanted := ADR (name^ [1]);
+        wanted^ [0] := CHAR (ORD (name^ [0]) - 1); (* its length, where the X was *)
+        found := FindCodeName (wanted, module, code);
+        wanted^ [0] := "X";
+        IF found AND (code^.XProc # 0) THEN
+            proc := code^.XProc;
             RETURN TRUE
         END
+    END;
+    IF FindCodeName (name, module, code) AND (code^.Proc # 0) THEN
+        proc := code^.Proc;
+        RETURN TRUE
     END;
     RETURN FALSE
 END FindCode;
@@ -455,13 +450,16 @@ BEGIN
     RETURN NameError (ModuleError, modName)
 END FindProcedure;
 
-(* Nothing in 1.4 uses this. FAULT: it doesn't look whether the names fit in its buffers.
-   Acorn: 03944 *)
+(* Nothing in 1.4 uses this. FIXED (#50): a name of more than 255 characters is an error. It
+   didn't fit in the buffer. Acorn: 03944 *)
 PROCEDURE FindNamedProcedure (ModName, SymName : ARRAY OF CHAR; VAR Proc : CARDINAL) : INTEGER;
 VAR
     modText : ByteString;
     symText : ByteString;
 BEGIN
+    IF (LengthC (ModName) > 255) OR (LengthC (SymName) > 255) THEN
+        RETURN BadNameError
+    END;
     MakeName (ModName, LengthC (ModName), modText);
     MakeName (SymName, LengthC (SymName), symText);
     RETURN FindProcedure (ADR (modText [0]), ADR (symText [0]), Proc)
@@ -470,16 +468,19 @@ END FindNamedProcedure;
 (* The place in memory where a procedure begins. Its number has that of its module in the lower
    half, and in the upper half how far it is from the start of the module's code.
 
-   FAULT: the compiler adds the word from the wrong register, so the address is wrong.
+   FIXED (#51): the start is fetched before it is added to. In one expression, the compiler takes
+   it from the wrong register, so the address was wrong.
    Acorn: 03997 *)
 PROCEDURE CodeAddress (proc : CARDINAL) : CARDINAL;
 VAR
     value : CARDINAL;
     module : ModuleEntryRef;
+    start : CARDINAL;
 BEGIN
     value := proc;
     module := ModuleEntryRef (value MOD 10000H);
-    RETURN CARDINAL (module^.CodeBase) + value DIV 10000H
+    start := CARDINAL (module^.CodeBase);
+    RETURN start + value DIV 10000H
 END CodeAddress;
 
 (* If the name is a procedure's, the value is where its code begins. Acorn: 039B4 *)
@@ -696,18 +697,31 @@ VAR
             number : CARDINAL;
 
             (* Finds the names that a word is about. Its lower half says where one is, and its
-               upper half where its module's is. FAULT: this only checks where a name begins, and
-               it can go on after the end of the names. If an image has no names at all, nothing
-               is checked. Acorn: 03C54 *)
+               upper half where its module's is.
+
+               FIXED (#52): all of a name has to be among the image's names. Only where it began
+               was checked, and nothing was if the image had no names. Acorn: 03C54 *)
             PROCEDURE SplitSymbol (descriptor : CARDINAL; VAR symbol, module : ByteStringRef) :
                 INTEGER;
             VAR
                 symbolAt : CARDINAL;
                 moduleAt : CARDINAL;
+
+                PROCEDURE IsInside (at : CARDINAL) : BOOLEAN;
+                VAR
+                    name : ByteStringRef;
+                BEGIN
+                    IF at >= StringLimit THEN
+                        RETURN FALSE
+                    END;
+                    name := ByteStringRef (StringTable + at);
+                    RETURN at + ORD (name^ [0]) < StringLimit
+                END IsInside;
+
             BEGIN
                 symbolAt := descriptor MOD 10000H * 4;
                 moduleAt := descriptor DIV 10000H * 4;
-                IF (symbolAt > StringLimit) OR (moduleAt > StringLimit) THEN
+                IF NOT IsInside (symbolAt) OR NOT IsInside (moduleAt) THEN
                     RETURN InvalidImageError
                 END;
                 symbol := ByteStringRef (StringTable + symbolAt);
@@ -1004,7 +1018,7 @@ VAR
             modulesSize := ModuleTableEntries * ModuleEntrySize;
             stringTable := prefix + base - StringTableSize;
             imageModules := ModuleTableRef (base + prefix);
-            StringLimit := StringTableSize - 4;
+            StringLimit := StringTableSize;
             ModuleCount := ModuleTableEntries;
             StringTable := stringTable;
             ModuleTable := imageModules;
@@ -1089,9 +1103,13 @@ VAR
             ELSE
                 now := base
             END;
-            (* FAULT: this result is lost, so a program can run when it is only partly linked. *)
+            (* FIXED (#53): this result was lost, so a program could run when it was only partly
+               linked. *)
             result := RelocatePlaces (ADR (CodeItemRelocs), VectorRef (base + HeaderSize +
                 modulesHow + linksHow), now, firstPlace, lastPlace);
+            IF result < 0 THEN
+                RETURN result
+            END;
             entryPoint := EntryPoint;
             result := RelocateItem (entryPoint, CodeItem);
             IF result < 0 THEN
