@@ -35,6 +35,13 @@ extern int SetFileOffset() asm;
 extern int GetFileOffset() asm;
 extern int SFlushOutput() asm;
 extern int EndOfFile() asm;
+extern int SelectUpdate() asm;
+extern int InputStream() asm;
+extern int ErrorStream() asm;
+extern int ControlStream() asm;
+extern int SetErrorStream() asm;
+extern int SetControlStream() asm;
+extern int FullDeviceType() asm;
 extern int GetErrorInformation() asm;
 extern int BytesOutstanding() asm;
 extern int BlockRead() asm;
@@ -601,6 +608,100 @@ dash_inside()                                   /* 20 */
     values_of("a/l,by/k", "'stand'  -by me");
 }
 
+close_selected()                                /* 45 */
+{
+    int old, s, r, q, again;
+    old = ErrorStream();
+    s = FindOutput("null:", 5);
+    SetErrorStream(s);
+    CloseStream(s);
+    r = ErrorStream();
+    s = FindOutput("null:", 5);
+    again = s == ErrorStream();
+    CloseStream(s);
+    SetErrorStream(old);
+    printf("error: %s, the next one is it %d\n", r == s ? "the closed one" : "none", again);
+    old = ControlStream();
+    s = FindInput("null:", 5);
+    SetControlStream(s);
+    CloseStream(s);
+    r = ControlStream();
+    s = FindInput("null:", 5);
+    again = s == ControlStream();
+    CloseStream(s);
+    SetControlStream(old);
+    printf("control: %s, the next one is it %d\n", r == s ? "the closed one" : "none", again);
+}
+
+refuse_selection()                              /* 46 */
+{
+    int in, out, error, s, t, r[5], kept[5], none;
+    in = InputStream();
+    out = OutputStream();
+    error = ErrorStream();
+    s = FindOutput("null:", 5);
+    t = FindInput("null:", 5);
+    r[0] = SelectInput(s);
+    kept[0] = InputStream() == in;
+    SelectInput(in);
+    r[1] = SelectOutput(t);
+    kept[1] = OutputStream() == out;
+    SelectOutput(out);
+    r[2] = SelectUpdate(t);
+    kept[2] = InputStream() == in && OutputStream() == out;
+    SelectInput(in);
+    SelectOutput(out);
+    CloseStream(s);
+    r[3] = SetErrorStream(s);
+    kept[3] = ErrorStream() == error;
+    SetErrorStream(error);
+    SelectInput(t);
+    CloseStream(t);
+    none = InputStream();                       /* an error */
+    t = FindInput("null:", 5);
+    SelectInput(t);
+    r[4] = SelectInput(none);
+    kept[4] = InputStream() == none;
+    CloseStream(t);
+    SelectInput(in);
+    printf("input %X, kept %d\n", r[0], kept[0]);
+    printf("output %X, kept %d\n", r[1], kept[1]);
+    printf("update %X, kept %d\n", r[2], kept[2]);
+    printf("error %X, kept %d\n", r[3], kept[3]);
+    printf("none %X, none again %d\n", r[4], kept[4]);
+}
+
+/* what is known about a device: whether each number was set, and is a sensible one */
+about(name) char *name;
+{
+    int words[10], i, r, unset, odd;
+    for (i = 0; i < 10; i++) words[i] = 0x55555555;
+    soil();
+    r = FullDeviceType(words, name, length(name));
+    unset = odd = 0;
+    for (i = 0; i < 10; i++)
+        if (words[i] == 0x55555555) unset++;
+        else if (words[i] < 0 || words[i] > 255) odd++;
+    printf("%s %X, names of %d, %d not set, %d odd\n", name, r, words[3], unset, odd);
+}
+
+all_of_type()                                   /* 47 */
+{
+    int s, old;
+    about("control:");
+    about("output:");
+    about("tt:");
+    about("null:");
+    about("adfs:");
+    old = ControlStream();
+    CloseStream(make("adfs::0.$.t.one", 20));
+    s = FindInput("adfs::0.$.t.one", 15);
+    SetControlStream(s);
+    about("control:");                          /* now a file */
+    SetControlStream(old);
+    CloseStream(s);
+}
+
 delete_open()                                   /* 66 */
 {
     int s, r;
@@ -831,6 +932,7 @@ say_lost(a, x) int a, x;
 overflow()
 {
     counted = called = told = missing = 0;
+    adc(0);                                     /* the BBC starts with all of them on */
     ControlEventVariable(ADC, 1, &counted, 0);
     DeclareEventHandler(hold, ADC, 2, 0);
     SetEventStatus(ADC, 1);
@@ -1183,6 +1285,9 @@ main(argc, argv) int argc; char *argv[];
     case 20: dash_inside(); break;
     case 57: print_long(); break;
     case 157: printed(); break;
+    case 45: close_selected(); break;
+    case 46: refuse_selection(); break;
+    case 47: all_of_type(); break;
     case 66: delete_open(); break;
     case 70: load_open(); break;
     case 170: load_long(); break;

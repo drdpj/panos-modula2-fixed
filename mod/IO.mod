@@ -471,7 +471,8 @@ BEGIN
 END FindUpdate;
 
 (* Closes a stream. One that belongs to another environment stays open, but that isn't an error.
-   FAULT: if it was the control or error stream, that is still remembered. Acorn: 0E1BB *)
+   FIXED (#45): if it was the control or error stream, there is none now. It was still remembered,
+   and the next stream that was opened could take its place. Acorn: 0E1BB *)
 PROCEDURE CloseStream(StreamNumber: CARDINAL): INTEGER;
 VAR
     stream : StreamBlockPtr;
@@ -487,26 +488,38 @@ BEGIN
             IF stream = SelectedOutput THEN
                 SelectedOutput := Null
             END;
+            IF stream = SelectedControl THEN
+                SelectedControl := Null
+            END;
+            IF stream = SelectedError THEN
+                SelectedError := Null
+            END;
             RETURN ReleaseStream (stream)
         END;
         RETURN 0
     END
 END CloseStream;
 
-(* FAULT: when a stream is refused, what was selected before is lost. Acorn: 0E1F6 *)
+(* FIXED (#46): when a stream is refused, the one before stays selected. It was lost. But a program
+   can give back the error that InputStream and the others return when there is none. Then there is
+   none again, though that is still an error. Acorn: 0E1F6 *)
 PROCEDURE Select (mode : OpenType; StreamNumber : CARDINAL; VAR selected : StreamBlockPtr) :
     INTEGER;
+VAR
+    stream : StreamBlockPtr;
 BEGIN
-    selected := StreamBlockPtr (StreamNumber);
-    IF selected^.Validity # 6D6A7321H THEN
+    IF INTEGER (StreamNumber) = IOError (NoStreamSelected) THEN
         selected := Null;
         RETURN StreamError
     END;
-    IF (selected^.OpenMode # mode) AND (selected^.OpenMode # OpenUpdate) AND (mode # OpenNull)
-        THEN
-        selected := Null;
+    stream := StreamBlockPtr (StreamNumber);
+    IF stream^.Validity # 6D6A7321H THEN
+        RETURN StreamError
+    END;
+    IF (stream^.OpenMode # mode) AND (stream^.OpenMode # OpenUpdate) AND (mode # OpenNull) THEN
         RETURN OperationError
     END;
+    selected := stream;
     RETURN 0
 END Select;
 
@@ -528,7 +541,9 @@ VAR
     result : INTEGER;
 BEGIN
     result := Select (OpenUpdate, StreamNumber, SelectedInput);
-    SelectedOutput := SelectedInput;
+    IF (result >= 0) OR (INTEGER (StreamNumber) = IOError (NoStreamSelected)) THEN
+        SelectedOutput := SelectedInput
+    END;
     RETURN result
 END SelectUpdate;
 
@@ -795,8 +810,10 @@ BEGIN
     RETURN stream^.Proc (stream, IOFlushOut, 0)
 END SFlushOutput;
 
-(* Tells about a device, or about the stream if it is a special name. FAULT: for a special name
-   only the first three words are set. Acorn: 0E4F3 *)
+(* Tells about a device, or about the stream if it is a special name.
+
+   FIXED (#47): for a special name, the stream's device tells the rest. Only the first three words
+   were set. What a device doesn't know is 0, and not what was on the stack. Acorn: 0E4F3 *)
 PROCEDURE FullDeviceType (VAR Capabilities : IOCapabilities; Name : ARRAY OF CHAR) : INTEGER;
 VAR
     result : INTEGER;
@@ -805,15 +822,30 @@ VAR
     path : ARRAY [0..133] OF CHAR;
     type : ARRAY [0..28] OF CHAR;
     request : DevInterfaceR;
+    stream : StreamBlockPtr;
 BEGIN
+    WITH request.Capabilities DO
+        LeafNameLength := 0;
+        Reserved1 := 0;
+        Reserved2 := 0;
+        Reserved3 := 0;
+        Reserved4 := 0;
+        Reserved5 := 0;
+        Reserved6 := 0
+    END;
     result := SplitName (Name, device, type, path, TRUE, isStream, TRUE, TRUE);
     IF result >= 0 THEN
         IF isStream THEN
-            result := StreamType (Capabilities, CARDINAL (result))
-        ELSE
-            result := device^.Driver (DevCapabilities, type, path, ADR (request));
-            IF result >= 0 THEN
-                Capabilities := request.Capabilities
+            stream := StreamBlockPtr (result);
+            device := stream^.DeviceID;
+            CopyCC (device^.Name, type);
+            path [0] := 0C
+        END;
+        result := device^.Driver (DevCapabilities, type, path, ADR (request));
+        IF result >= 0 THEN
+            Capabilities := request.Capabilities;
+            IF isStream THEN
+                result := StreamType (Capabilities, CARDINAL (stream))
             END
         END
     END;
