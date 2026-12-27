@@ -202,8 +202,11 @@ BEGIN
     Tube^ [2] := ch
 END Rubout;
 
-(* Reads a line from the keyboard. Escape gives an error, and the line is lost. FAULT: after
-   Escape, output to the printer should be turned back on, but it isn't. Acorn: 14B6F *)
+(* Reads a line from the keyboard. Escape gives an error, and the line is lost. Output to the
+   printer is turned off meanwhile.
+
+   FIXED (#5): it is turned back on after Escape too. It was only done at the end of a line.
+   Acorn: 14B6F *)
 PROCEDURE ReadLine () : INTEGER;
 VAR
     ch : CHAR;
@@ -236,6 +239,16 @@ VAR
         DEC (LineLength)
     END RubOutLast;
 
+    (* Puts the output streams back as they were. *)
+    PROCEDURE RestoreStreams;
+    VAR
+        ignored : INTEGER;
+    BEGIN
+        IF streams # 4 THEN
+            ignored := TKCALL (6, 3, streams)
+        END
+    END RestoreStreams;
+
 BEGIN
     result := TKCALL (6, 3, 4);
     streams := REGISTER (2);
@@ -246,6 +259,7 @@ BEGIN
         result := ReadKey ();
         IF result < 0 THEN
             DiscardLine;
+            RestoreStreams;
             RETURN result
         END;
         ch := CHAR (result);
@@ -272,9 +286,7 @@ BEGIN
             END
         END
     UNTIL (ch = 12C) OR (ch = 4C);
-    IF streams # 4 THEN
-        result := TKCALL (6, 3, streams)
-    END;
+    RestoreStreams;
     RETURN 0
 END ReadLine;
 

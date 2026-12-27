@@ -21,6 +21,7 @@ extern int GetGlobalStringName() asm;
 extern int DeclareData() asm;
 extern int DeclareProc() asm;
 extern int Run() asm;
+extern int PhysicalDirRead() asm;
 extern int CallRunOrObey() asm;
 extern int Replace() asm;
 extern int IsWild() asm;
@@ -1161,6 +1162,83 @@ say_escape(a) int a;
     if (a == ESCAPE) escapes++;
 }
 
+/* is the printer turned off? That is a bit of what OSBYTE 3 was last given. The emulator changes another. */
+int printer_off()
+{
+    int x, y, carry;
+    OSByte(&x, &y, &carry, 236, 0, 255);
+    return x >> 2 & 1;
+}
+
+/* Escape is for the program to deal with, so it goes on */
+escape_line()                                   /* 5 */
+{
+    int s, r;
+    os_call(3, 0, 0);
+    printf("off %d, ", printer_off());
+    SetEventStatus(ESCAPE, 0);
+    os_call(153, 0, 27);                        /* as if the key was pressed */
+    s = FindInput("kb:", 3);
+    r = SReadByte(s);
+    CloseStream(s);
+    printf("read %X, off %d\n", error(r), printer_off());
+}
+
+count_files(pattern) char *pattern;
+{
+    int r, handle;
+    r = InitDirRead(&handle, "store:", 6, 0, 0, pattern, length(pattern));
+    printf("%s %d\n", pattern, r);
+    if (r >= 0) EndDirRead(handle);
+}
+
+any_capitals()                                  /* 30 */
+{
+    CloseStream(make("store:README-TXT", 1));
+    CloseStream(make("store:notes-txt", 1));
+    CloseStream(make("store:Odd-Txt", 1));
+    CloseStream(make("store:other-mod", 1));
+    count_files("*-txt");
+    count_files("*-TXT");
+    count_files("*-Mod");
+    count_files("*-xt");
+}
+
+/* sets a string to n letters, and writes what it is then */
+set_to(n) int n;
+{
+    int r, i, got, wrong;
+    char value[300];
+    for (i = 0; i < n; i++) area[i] = n % 26 + 'a';
+    r = SetGlobalString("keep", 4, area, n);
+    printf("%d: %X, ", n, error(r));
+    r = GetGlobalString(value, 300, &got, "keep", 4);
+    if (r < 0) printf("none\n");
+    else {
+        for (wrong = i = 0; i < got; i++) if (value[i] != value[0]) wrong++;
+        printf("%d of %c, %d wrong\n", got, value[0], wrong);
+    }
+}
+
+keep_value()                                    /* 38 */
+{
+    int i, r;
+    char name[8];
+    set_to(10);
+    set_to(256);
+    set_to(255);
+    set_to(10);
+    for (i = 0; i < 26; i++) area[i] = 'x';
+    for (i = r = 0; i < 1000 && r >= 0; i++) {  /* fills the store, but for a few bytes */
+        sprintf(name, "f%d", i);
+        r = SetGlobalString(name, length(name), area, 20);
+    }
+    printf("full %X\n", error(r));
+    set_to(100);
+    set_to(9);
+    set_to(10);
+}
+
 /* an Escape first goes to a handler, and then ends the program */
 press_escape()                                  /* 186 */
 {
@@ -1336,14 +1414,24 @@ int clock_now()
     return block[0];
 }
 
+/* presses Escape after so many screens, whatever Panos is doing then. There are 50 in a second */
+escape_in(screens) int screens;
+{
+    int i;
+    escape_later[0x33] = screens;
+    escape_later[0x34] = peek(0x220);
+    escape_later[0x35] = peek(0x221);
+    for (i = 0; i < sizeof(escape_later); i++) poke(0xA00 + i, escape_later[i]);
+    poke(0x220, 0);
+    poke(0x221, 0xA);
+    os_call(14, 4, 0);
+}
+
 print_long()                                    /* 57, and 56 as it is all tabs */
 {
     int i, s, done;
     char now[12];
     for (i = 0; i < 20000; i++) area[i] = '\t';
-    escape_later[0x34] = peek(0x220);
-    escape_later[0x35] = peek(0x221);
-    for (i = 0; i < sizeof(escape_later); i++) poke(0xA00 + i, escape_later[i]);
     SetEventStatus(ESCAPE, 2);
     os_call(5, 0, 0);                           /* what is printed goes nowhere */
     s = FindOutput("lp:", 3);
@@ -1351,9 +1439,7 @@ print_long()                                    /* 57, and 56 as it is all tabs 
     fflush(stdout);
     sprintf(now, "%d", clock_now());
     SetGlobalString("began", 5, now, length(now));
-    poke(0x220, 0);
-    poke(0x221, 0xA);
-    os_call(14, 4, 0);
+    escape_in(100);
     SBlockWrite(&done, s, 20000, area);
     printf("still here\n");
 }
@@ -1492,6 +1578,52 @@ try_image(what, module, name, place, cut) int what, place, cut; char *module, *n
 }
 
 int same(n) int n; { return n; }              /* gives a procedure as a number */
+int run_again(argument) char *argument;
+{
+    int r;
+    SetEventStatus(ESCAPE, 0);                  /* or it would end this program too */
+    r = Run("adfs::0.$.t.faults-rif", 22, argument, 3);
+    os_call(126, 0, 0);                         /* the BBC's Escape is dealt with */
+    return error(r);
+}
+
+int only_one() { return 0x80000000; }           /* after this error the others aren't visited */
+
+/* Reads a directory until Escape comes. Panos has a list of its files nearly all the time. */
+read_on(n) int n;                               /* 127 and 227, run by 27 */
+{
+    int handle;
+    SetEventStatus(ESCAPE, 2);
+    escape_in(25);
+    for (;;) {
+        if (n == 127) PhysicalDirRead("store:", 6, only_one, 0);
+        else if (InitDirRead(&handle, "store:", 6, 0, 0, "-none", 5) >= 0) EndDirRead(handle);
+    }
+}
+
+/* how much is lost each time that reading a directory is interrupted */
+read_interrupted(argument) char *argument;
+{
+    int i, r, before;
+    for (i = 0; i < 3; i++) {
+        if (i == 1) before = room();
+        r = run_again(argument);
+    }
+    printf("ended %X, lost the room of %d files\n", r, (before - room()) / 48);  /* the texts of errors take a little */
+}
+
+directory_event()                               /* 27 */
+{
+    int i;
+    char name[12];
+    for (i = 0; i < 100; i++) {
+        sprintf(name, "store:f%d", i);
+        CreateFile(name, length(name), 0);
+    }
+    read_interrupted("127");
+    read_interrupted("227");
+}
+
 int was_called() { box = 1; return 0; }
 int signals() { box = 2; return 0; }
 
@@ -1592,6 +1724,11 @@ main(argc, argv) int argc; char *argv[];
     case 28: full_directory(); break;
     case 74: store_end(); break;
     case 72: store_name(); break;
+    case 5: escape_line(); break;
+    case 127: case 227: read_on(n); break;
+    case 27: directory_event(); break;
+    case 30: any_capitals(); break;
+    case 38: keep_value(); break;
     case 49: begins_with_x(); break;
     case 51: code_address(); break;
     case 52: names_outside(); break;

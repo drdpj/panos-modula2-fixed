@@ -4,6 +4,7 @@ IMPLEMENTATION MODULE File;
    This is module 21 of Panos 1.40. *)
 
 FROM SYSTEM IMPORT ADDRESS, ADR, MAXCARD, WORD;
+FROM CharCodes IMPORT CapitalCh;
 FROM Error IMPORT ErrorCode, Facility, FileFacilityErrors, NoRoomForResult;
 FROM Failures IMPORT Panic;
 FROM GlobalString IMPORT GetGlobalString, GetGlobalStringName;
@@ -528,8 +529,8 @@ END Touch;
 (* Gets the list of files from the driver, and visits each. After an error the rest aren't visited,
    but the list still has to be given back. Returns how many were visited, or the error.
 
-   FAULT: if an event has to be dealt with, this ends at once, and the rest of the list is never
-   given back. Acorn: 04E30 *)
+   FIXED (#27): nor are they if an event has to be dealt with. This ended at once then, and the rest
+   of the list was never given back. Acorn: 04E30 *)
 PROCEDURE VisitAll (name : ARRAY OF CHAR; visitor : InfoProc; argument : WORD; ofUser : BOOLEAN) :
     INTEGER;
 VAR
@@ -545,7 +546,7 @@ BEGIN
     count := 0;
     WHILE entry # NIL DO
         IF EscapeSeen THEN
-            RETURN EscapeError
+            result := EscapeError
         END;
         IF result >= 0 THEN
             IF ofUser THEN
@@ -568,7 +569,7 @@ BEGIN
     END
 END VisitAll;
 
-(* The same, without the information. It has the same fault. Acorn: 04ECA *)
+(* The same, without the information. FIXED (#27) in the same way. Acorn: 04ECA *)
 PROCEDURE PhysicalDirRead (DirName : ARRAY OF CHAR; processproc : UserProc; Argument : WORD) :
     INTEGER;
 VAR
@@ -584,18 +585,17 @@ BEGIN
     count := 0;
     WHILE entry # NIL DO
         IF EscapeSeen THEN
-            RETURN EscapeError
-        ELSE
+            result := EscapeError
+        END;
+        IF result >= 0 THEN
+            result := CallNameProc (ProcessProc (processproc), entry^.Name, Argument);
             IF result >= 0 THEN
-                result := CallNameProc (ProcessProc (processproc), entry^.Name, Argument);
-                IF result >= 0 THEN
-                    INC (count)
-                END
-            END;
-            done := entry;
-            entry := entry^.Next;
-            DEALLOCATE (done, 48)
-        END
+                INC (count)
+            END
+        END;
+        done := entry;
+        entry := entry^.Next;
+        DEALLOCATE (done, 48)
     END;
     IF result >= 0 THEN
         RETURN count
@@ -1293,7 +1293,8 @@ END VisitDirectory;
 (* Visits the files of a device that keeps names as they are. Those without the extension that is
    wanted are passed over.
 
-   FAULT: capitals matter here, but nowhere else in names. So "*-txt" doesn't find "README-TXT".
+   FIXED (#30): capitals don't matter here, as nowhere else in names. "*-txt" didn't find
+   "README-TXT".
    Acorn: 05D82 *)
 PROCEDURE VisitPlain (name : ARRAY OF CHAR; VAR info : InfoRec; argument : WORD) : INTEGER;
 VAR
@@ -1310,7 +1311,7 @@ BEGIN
             RETURN 0
         END;
         FOR j := length TO 1 BY -1 DO
-            IF name [i - 1] # search^.Wanted [j - 1] THEN
+            IF CapitalCh (name [i - 1]) # CapitalCh (search^.Wanted [j - 1]) THEN
                 RETURN 0
             ELSE
                 DEC (i)
