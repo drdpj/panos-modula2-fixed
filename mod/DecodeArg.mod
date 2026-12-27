@@ -568,8 +568,8 @@ VAR
     hasType : BOOLEAN;
     types : OptionSet;
 
-    (* Reads the rest of an option that begins with this character.  FAULT: the string with a
-       quantity isn't given back.  FAULT: this should also find "/R/3", which can't have more than
+    (* Reads the rest of an option that begins with this character.  FIXED (#12): the string with a
+       quantity is given back. It wasn't.  FAULT: this should also find "/R/3", which can't have more than
        one value. It looks at the type, but that isn't set until all the options have been read.
        Acorn: 0ECAD *)
     PROCEDURE ReadOption (c : CHAR; VAR option : Option; VAR keyword : KeywordR) : BOOLEAN;
@@ -599,6 +599,7 @@ VAR
                     ELSE
                         SetError (10)
                     END;
+                    DisposeString (text);
                     IF NOT Ok () THEN
                         quantity := 1
                     END;
@@ -750,6 +751,9 @@ BEGIN
         IF Ok () THEN
             AddValue (keyword, value, noFile)
         END
+    END;
+    IF NOT Ok () THEN (* it wasn't added *)
+        DisposeValue (keyword, value)
     END
 END AddFromString;
 
@@ -766,12 +770,25 @@ BEGIN
     IF Ok () THEN
         AddValue (keyword^, value, information)
     END;
+    IF NOT Ok () THEN (* it wasn't added *)
+        DisposeValue (keyword^, value)
+    END;
     RETURN FirstError
 END AddFile;
 
+(* Gives back the string of a value, if it has one. For one that was wrong, the content is a string,
+   whatever its type. *)
+PROCEDURE DisposeValue (VAR keyword : KeywordR; VAR value : ValueR);
+BEGIN
+    IF (keyword.Type IN ArgumentTypeSet{FileType, RestType, LiteralType, StringType}) OR
+        (value.Error < 0) THEN
+        DisposeString (value.StringValue)
+    END
+END DisposeValue;
+
 (* Puts a value in the next place.
 
-   FAULT: if a default was there, its string isn't given back. Acorn: 0F0C4 *)
+   FIXED (#14): if a default was there, its string is given back. It wasn't. Acorn: 0F0C4 *)
 PROCEDURE AddValue (VAR keyword : KeywordR; value : ValueR; VAR information : InfoRec);
 VAR
     files : FilesPtr;
@@ -787,6 +804,7 @@ BEGIN
         END;
         IF NOT Ok () THEN
         ELSE
+            DisposeValue (keyword, keyword.Values.Array^ [keyword.Parsing.NextArgumentIndex]);
             keyword.Values.Array^ [keyword.Parsing.NextArgumentIndex] := value;
             files := keyword.Values.Files;
             IF keyword.Type = FileType THEN
@@ -799,7 +817,8 @@ END AddValue;
 
 (* Makes room for more values.
 
-   FAULT: if there is room for only one of the two arrays, that one is lost. Acorn: 0F14B *)
+   FIXED (#15): if there is room for only one of the two arrays, that one is given back. It was
+   lost. Acorn: 0F14B *)
 PROCEDURE Grow (VAR keyword : KeywordR);
 VAR
     newArray : ValuesPtr;
@@ -818,6 +837,7 @@ BEGIN
             New (newFiles, newSize * 28)
         END;
         IF NOT Ok () THEN
+            Dispose (newArray)
         ELSE
             i := 0;
             WHILE i < newSize DO
@@ -843,22 +863,15 @@ BEGIN
     END
 END Grow;
 
-(* Gives back all the values. For one that was wrong, the content is a string, whatever its type.
-   Acorn: 0F200 *)
+(* Gives back all the values. Acorn: 0F200 *)
 PROCEDURE RemoveValues (VAR keyword : KeywordR);
 VAR
     i : CARDINAL;
-    isText : BOOLEAN;
 BEGIN
     WITH keyword DO
-        isText := Type IN ArgumentTypeSet {FileType, RestType, LiteralType, StringType};
         i := 0;
         WHILE i < Values.Size DO
-            WITH Values.Array^ [i] DO
-                IF isText OR (Error < 0) THEN
-                    DisposeString (StringValue)
-                END
-            END;
+            DisposeValue (keyword, Values.Array^ [i]);
             INC (i)
         END;
         Dispose (Values.Array);
@@ -868,6 +881,16 @@ BEGIN
         Values.Size := 0
     END
 END RemoveValues;
+
+(* Gives back all that a keyword has.
+
+   FIXED (#22): that includes the extension of files, which was never given back. *)
+PROCEDURE EmptyKeyword (VAR keyword : KeywordR);
+BEGIN
+    DisposeString (keyword.Names);
+    DisposeString (keyword.Parsing.Extension);
+    RemoveValues (keyword)
+END EmptyKeyword;
 
 (* Reads the default values, if there are any. The first value that the user gives will replace the
    first of them, and any that it doesn't replace stay. Acorn: 0F256 *)
@@ -927,9 +950,8 @@ VAR
     decoded : DecodedInformation;
     ignored : INTEGER;
 
-    (* Reads a whole key string. Returns FALSE after an error.  FAULT: after an error in a
-       keyword, its names, and its values if it was the options that were wrong, are lost.
-       Acorn: 0F325 *)
+    (* Reads a whole key string. Returns FALSE after an error.  FIXED (#16): after an error in a
+       keyword, all that it has is given back. Its names were lost. Acorn: 0F325 *)
     PROCEDURE ParseKeys () : BOOLEAN;
     VAR
                 keyword : KeywordR;
@@ -962,12 +984,11 @@ VAR
                             NextArgumentIndex := 0
                         END
                     END;
-                    IF ReadName (keyword) AND ParseOptions (keyword) THEN
-                        IF ParseDefaults (keyword) THEN
-                            AddKeyword (decoded, keyword)
-                        ELSE
-                            RemoveValues (keyword)
-                        END
+                    IF ReadName (keyword) AND ParseOptions (keyword) AND ParseDefaults (keyword) THEN
+                        AddKeyword (decoded, keyword)
+                    END;
+                    IF NOT Ok () THEN
+                        EmptyKeyword (keyword)
                     END;
                     IF Next (ch) AND (ch # ",") AND NOT In (ch, Spaces) THEN
                         SetError (5)
@@ -1023,7 +1044,7 @@ VAR
 
         (* Makes the word all the text for a keyword with option L or R.
 
-           FAULT: the word that was there isn't given back.
+           FIXED (#19): the word that was there is given back. It wasn't.
 
            FAULT: a '-' inside a word counts too, so the text can end too early.
            Acorn: 0F499 *)
@@ -1037,6 +1058,7 @@ VAR
                             ch : CHAR;
                             quoted : BOOLEAN;
         BEGIN
+                            DisposeString (text);
                             IF type = RestType THEN
                                 text := ExtractSS (Characters, start, TextLength);
                                 Offset := TextLength
@@ -1082,8 +1104,8 @@ VAR
 
         (* The word came after a '-'. If it names a keyword, makes that the one for the next
            value, and the word its value. If not, returns FALSE, perhaps with an error. When the
-           keyword before it takes text, though, the word is only part of that.  FAULT: after
-           "-noname", the copy of the word isn't given back. Acorn: 0F567 *)
+           keyword before it takes text, though, the word is only part of that.  FIXED (#21):
+           after "-noname", the copy of the word is given back. It wasn't. Acorn: 0F567 *)
         PROCEDURE TakeKeyword (report : BOOLEAN) : BOOLEAN;
         VAR
                             text : String;
@@ -1108,6 +1130,7 @@ VAR
                                 END;
                                 IF keyword^.State = FALSE THEN
                                     keyword^.Parsing.NextArgumentIndex := 0;
+                                    DisposeString (text);
                                     DisposeString (word);
                                     RETURN TRUE
                                 END;
@@ -1204,6 +1227,7 @@ VAR
                     END;
                     IF keyword = NIL THEN
                         SetErrorWithString (24, word);
+                        DisposeString (word);
                         RETURN FALSE
                     END;
                     IF Ok () AND (word # NIL) THEN
@@ -1372,8 +1396,7 @@ BEGIN
     IF IsValid (arguments) THEN
         keyword := arguments^.Keywords;
         WHILE keyword # NIL DO
-            DisposeString (keyword^.Names);
-            RemoveValues (keyword^);
+            EmptyKeyword (keyword^);
             next := keyword^.Next;
             Dispose (keyword);
             keyword := next
@@ -1922,8 +1945,7 @@ BEGIN
     RETURN SubstituteIn (ResultString, ResultLength, Source, DecodedArguments)
 END Substitute;
 
-(* Gives back what DecodeInit made. FAULT: the extensions of files aren't given back.
-   Acorn: 1060B *)
+(* Gives back what DecodeInit made. Acorn: 1060B *)
 PROCEDURE DecodeEnd( DecodedArguments : DecodedInformation ) : INTEGER ;
 BEGIN
     RETURN Forget (DecodedArguments)

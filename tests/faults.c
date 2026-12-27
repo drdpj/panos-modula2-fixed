@@ -35,6 +35,7 @@ extern int SetFileOffset() asm;
 extern int GetFileOffset() asm;
 extern int SFlushOutput() asm;
 extern int EndOfFile() asm;
+extern int GetErrorInformation() asm;
 extern int BytesOutstanding() asm;
 extern int BlockRead() asm;
 extern int BlockWrite() asm;
@@ -455,6 +456,56 @@ none_selected()                                 /* 136 */
     q = BlockWrite(&b, 10, area);
     SelectOutput(old);
     printf("none: read %X, %d, written %X, %d\n", r, a, q, b);
+}
+
+/* decodes some arguments again and again, and writes how much of the heap that takes for good */
+lost_by(keys, text) char *keys, *text;
+{
+    int i, r, args, before;
+    for (i = 0; i < 20; i++) {
+        if (i == 10) before = room();           /* by then the texts of 5 errors are kept */
+        r = DecodeInit(&args, keys, length(keys), text, length(text));
+        if (r >= 0) DecodeEnd(args);
+    }
+    printf("%s: %s: %s, lost %d\n", keys, text, r < 0 ? "refused" : "taken", before - room());
+}
+
+give_back()                                     /* 12, 14, 16, 19, 21, 22 */
+{
+    lost_by("a/3", "x");
+    lost_by("a[one]", "two");
+    lost_by("a/i[1]", "2");
+    lost_by("abc/z", "x");
+    lost_by("a/e-c[x", "x");
+    lost_by("a/l", "all of this");
+    lost_by("a,b/l", "one -b two three");
+    lost_by("a/r", "-a two three");
+    lost_by("a/n", "-noa");
+    lost_by("a/e-c", "faults");
+    lost_by("a", "one two");
+    lost_by("a", "one,two");
+}
+
+/* does the same with little room in the heap. Whatever there is no room for, all is given back */
+give_back_full(keys, text) char *keys, *text;   /* 15 */
+{
+    int n, r, args, before, failed, good, lost, count;
+    failed = good = lost = count = 0;
+    lost_by(keys, text);
+    for (n = 0; n <= 2000; n += 20) {
+        leave(n);
+        before = room();
+        r = DecodeInit(&args, keys, length(keys), text, length(text));
+        if (r < 0) failed++;
+        else {
+            good++;
+            DecodeEnd(args);
+        }
+        if (room() != before) lost++;
+        count += restore();
+    }
+    printf("some fail %d, some work %d, %d lost some, %d changed at the start of memory\n",
+           failed > 0, good > 0, lost, count);
 }
 
 delete_open()                                   /* 66 */
@@ -964,6 +1015,8 @@ main(argc, argv) int argc; char *argv[];
     case 34: past_end(); break;
     case 36: refused(); break;
     case 136: none_selected(); break;
+    case 12: give_back(); break;
+    case 15: give_back_full("a/e-c,b/3[one],d/k", "faults two,three -d four"); break;
     case 66: delete_open(); break;
     case 70: load_open(); break;
     case 170: load_long(); break;
