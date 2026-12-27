@@ -154,6 +154,11 @@ EXPECTED = {
     52: ['mine.Value: 0, 1234', 'mine.Value: 80A04E00, (), 77', 'mine.Value: 80A04E00, (), 77'],
     53: ["mine.Value: 80A04E02, (None), didn't run"],
     64: ['16 letters 80F0FE13, lost 0'],
+    124: [
+        'store:short store:abcdefghijklmnop: 0',
+        'write 80F0FE13',
+        'store:abcdefghijklmnop: 0, 5 bytes',
+    ],
     65: [
         'new 80F0FE17, made 80F0FE17, old 80F0FE17',
         'store:new: 80F0FE03',
