@@ -32,6 +32,9 @@ extern int EndDirRead() asm;
 extern int InterpretString() asm;
 extern int GetStoreInformation() asm;
 extern int SetFileOffset() asm;
+extern int GetFileOffset() asm;
+extern int SFlushOutput() asm;
+extern int EndOfFile() asm;
 extern int RenameFile() asm;
 extern int XRun() asm;
 extern int Name() asm;
@@ -276,6 +279,99 @@ block_read()                                    /* 35 */
     r = SBlockRead(&done, s, 100, area);
     printf("again %d bytes, %c%c\n", done, area[0], area[8]);
     CloseStream(s);
+}
+
+/* where a stream is */
+int place(s) int s;
+{
+    int at;
+    at = -1;
+    GetFileOffset(&at, s);
+    return at;
+}
+
+/* reads a whole file, and writes how long it is, and how many of its first n bytes aren't as make left them */
+check(name, n) char *name; int n;
+{
+    int s, r, done, i, wrong;
+    s = FindInput(name, length(name));
+    r = SBlockRead(&done, s, 20000, area);
+    wrong = 0;
+    for (i = 0; i < done && i < n; i++) if (area[i] != 'a' + i % 26) wrong++;
+    printf("file %d bytes, %d different\n", done, wrong);
+    CloseStream(s);
+}
+
+flush_update()                                  /* 32 */
+{
+    int s, r, c, at;
+    CloseStream(make("adfs::0.$.t.flush", 3000));
+    s = FindUpdate("adfs::0.$.t.flush", 17);
+    c = SReadByte(s);
+    r = SFlushOutput(s);
+    at = place(s);
+    printf("read %c, flushed %X, at %d, then %c\n", c, r, at, SReadByte(s));
+    SetFileOffset(s, 700);
+    SWriteByte(s, 'X');
+    r = SFlushOutput(s);
+    at = place(s);
+    printf("written, flushed %X, at %d, then %c\n", r, at, SReadByte(s));
+    SWriteByte(s, 'Y');
+    r = SFlushOutput(s);
+    printf("again %X, at %d\n", r, place(s));
+    SetFileOffset(s, 2990);
+    SBlockRead(&c, s, 10, area);
+    r = SFlushOutput(s);
+    at = place(s);
+    printf("at the end %X, at %d, end %d\n", r, at, EndOfFile(s));
+    CloseStream(s);
+    check("adfs::0.$.t.flush", 3000);
+    printf("%c%c%c%c\n", area[699], area[700], area[701], area[702]);
+}
+
+flush_output()                                  /* 232 */
+{
+    int s, r;
+    s = make("adfs::0.$.t.flush", 100);
+    SetFileOffset(s, 10);
+    r = SFlushOutput(s);
+    printf("flushed %X, at %d\n", r, place(s));
+    SWriteByte(s, 'X');
+    CloseStream(s);
+    check("adfs::0.$.t.flush", 100);
+    printf("%c%c%c\n", area[9], area[10], area[11]);
+}
+
+move_to_end()                                   /* 33 */
+{
+    int s, r, i, at, end;
+    CloseStream(make("adfs::0.$.t.end", 3000));
+    s = FindUpdate("adfs::0.$.t.end", 15);
+    r = SetFileOffset(s, 3000);
+    at = place(s);
+    printf("moved %X, at %d, end %d\n", r, at, EndOfFile(s));
+    printf("read %X\n", SReadByte(s));
+    r = 0;
+    for (i = 3000; i < 3600; i++) if (SWriteByte(s, 'a' + i % 26) < 0) r++;
+    printf("%d not written, at %d\n", r, place(s));
+    r = SetFileOffset(s, 26);
+    at = place(s);
+    end = EndOfFile(s);
+    printf("back %X, at %d, end %d, %c\n", r, at, end, SReadByte(s));
+    CloseStream(s);
+    check("adfs::0.$.t.end", 3600);
+}
+
+move_past_end()                                 /* 133 */
+{
+    int s, r, at;
+    CloseStream(make("adfs::0.$.t.end", 3000));
+    s = FindUpdate("adfs::0.$.t.end", 15);
+    r = SetFileOffset(s, 5000);
+    at = place(s);
+    printf("moved %X, at %d, end %d\n", r, at, EndOfFile(s));
+    CloseStream(s);
+    check("adfs::0.$.t.end", 3000);     /* ADFS makes it longer, with what was on the disc */
 }
 
 delete_open()                                   /* 66 */
@@ -778,6 +874,10 @@ main(argc, argv) int argc; char *argv[];
     case 62: heap_top(); break;
     case 44: streams(); break;
     case 35: block_read(); break;
+    case 32: flush_update(); break;
+    case 232: flush_output(); break;
+    case 33: move_to_end(); break;
+    case 133: move_past_end(); break;
     case 66: delete_open(); break;
     case 70: load_open(); break;
     case 170: load_long(); break;

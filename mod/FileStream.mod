@@ -353,11 +353,13 @@ END Fill;
 (* Empties the buffer, and writes what is in it if the stream can write. If "refill" is true, a
    stream for both reading and writing then fills it again.
 
-   FAULT: such a stream writes back all that it read, and goes on from the end of that. So after
-   one byte is read, flushing moves up to 511 bytes on. Acorn: 0C346 *)
+   FIXED (#32): the stream stays at its place, though all of the buffer is written. It went on
+   from the end of that. So after one byte was read, flushing moved up to 511 bytes on.
+   Acorn: 0C346 *)
 PROCEDURE Empty (VAR stream : StreamBlock; refill : BOOLEAN) : INTEGER;
 VAR
     result : INTEGER;
+    place : CARDINAL; (* in the file *)
     block : TransferBlock;
 BEGIN
     result := 0;
@@ -370,6 +372,7 @@ BEGIN
                 Buffer.ValidBytes := 0
             END
         ELSE
+            place := Buffer.FilePointer + Buffer.Index;
             IF Buffer.ValidBytes > Buffer.Index THEN
                 Buffer.Index := Buffer.ValidBytes
             END;
@@ -377,9 +380,9 @@ BEGIN
                 block [0] := CARDINAL (Buffer.Data);
                 block [1] := Buffer.Index;
                 block [2] := Buffer.FilePointer;
-                result := Transfer (1, File, block);
-                INC (Buffer.FilePointer, Buffer.Index)
+                result := Transfer (1, File, block)
             END;
+            Buffer.FilePointer := place;
             Buffer.Index := 0;
             Buffer.ValidBytes := 0;
             IF (OpenMode = OpenUpdate) AND refill AND (Fill (stream) < 0) THEN
@@ -391,8 +394,8 @@ END Empty;
 
 (* Does what a stream on a file is asked to do.
 
-   FAULT: for a stream that reads and writes, moving to the end of the file gives the error for
-   the end, though it has moved, unless the end is in the buffer.
+   FIXED (#33): a stream that reads and writes can be moved to the end of the file, or past it.
+   That gave the error for the end, though it had moved, unless the end was in the buffer.
 
    FAULT: after moving past the end, the bytes outstanding are negative.
    Acorn: 0C600 *)
@@ -623,7 +626,10 @@ BEGIN
                     IF result >= 0 THEN
                         FilePointer := wanted;
                         IF stream^.OpenMode = OpenUpdate THEN
-                            result := Fill (stream^)
+                            result := Fill (stream^);
+                            IF result = EndError THEN (* there is nothing to read, but it has moved *)
+                                result := 0
+                            END
                         END
                     END
                 END
