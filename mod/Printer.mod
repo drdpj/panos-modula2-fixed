@@ -8,6 +8,7 @@ FROM Econet IMPORT CloseReceive, NoReply, OpenReceive, ParseStation, ReceiveBloc
     WaitForReply;
 FROM Error IMPORT BBCError, FileFacilityErrors, IOFacilityErrors;
 FROM File IMPORT FileError, FileErrorAbout;
+FROM Handler IMPORT EscapeError, EscapeSeen;
 FROM IO IMPORT CapabilitiesPtr, DevInterfaceP, DeviceOperation, IOCapabilities, OpenType,
     OperationBits, OperationBitsSet, StreamBlockPtr, StreamOperation, StreamStatus,
     StreamStatusBits;
@@ -175,7 +176,9 @@ BEGIN
                                 INC (place)
                             END
                         END;
-                        result := Flush ()
+                        IF result >= 0 THEN
+                            result := Flush ()
+                        END
                     END
                 END;
                 StopPrinter
@@ -236,9 +239,12 @@ BEGIN
     RETURN 0
 END Put;
 
-(* Prints what is in the buffer. After 20 characters it looks for Escape.
+(* Prints what is in the buffer. After 20 characters it looks for Escape, which ends the printing.
 
-   FAULT: a tab can take the count past 20, and then it never looks again. Acorn: 1404B *)
+   FIXED (#56): a tab can take the count past 20. Then it never looked again.
+
+   FIXED (#57): it sees Escape. It asked the BBC Micro, in a way that never gives an error.
+   Acorn: 1404B *)
 PROCEDURE Flush () : INTEGER;
 VAR
     ignored : INTEGER;
@@ -267,11 +273,10 @@ BEGIN
             END;
             INC (SinceEscape)
         END;
-        IF SinceEscape = 20 THEN
+        IF SinceEscape >= 20 THEN
             SinceEscape := 0;
-            (* FAULT: this can't be true either. *)
-            IF TKCALL (6, 0, 1) < 0 THEN
-                result := IOError (PrinterNotAvailable)
+            IF EscapeSeen THEN
+                result := EscapeError
             END
         END
     END;

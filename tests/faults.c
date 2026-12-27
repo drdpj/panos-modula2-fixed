@@ -658,7 +658,7 @@ try_wild(size, old, name, new) int size; char *old, *name, *new;
 long_name()                                     /* 48 */
 {
     int i, r;
-    for (i = 0; i < 600; i++) area[i] = 'm';
+    for (i = 0; i < 20000; i++) area[i] = 'm';
     r = DeclareData(area, 255, "thing", 5, 1);
     printf("255 %X\n", r);
     r = DeclareData(area, 600, "thing", 5, 1);
@@ -1055,6 +1055,71 @@ bad_times()                                     /* 178: these are refused, as be
     try_time("29 Feb 01 12:00:00");
 }
 
+char escape_later[] = {                         /* 6502 code, for 0A00. EVNTV comes here */
+    0xC9, 4, 0xD0, 0x2A,                        /* CMP #4, BNE 0A2E: only the start of a screen counts */
+    0xCE, 0x33, 0x0A, 0xD0, 0x24,               /* DEC count, BNE 0A2D */
+    0x8A, 0x48, 0x98, 0x48,                     /* TXA, PHA, TYA, PHA */
+    0xA9, 13, 0xA2, 4, 0x20, 0xF4, 0xFF,        /* no more of that event: OSBYTE 13, 4 */
+    0xAD, 0x34, 0x0A, 0x8D, 0x20, 0x02,         /* EVNTV is as it was */
+    0xAD, 0x35, 0x0A, 0x8D, 0x21, 0x02,
+    0xA9, 153, 0xA2, 0, 0xA0, 27, 0x20, 0xF4, 0xFF, /* as if Escape was pressed: OSBYTE 153, 0, 27 */
+    0x68, 0xA8, 0x68, 0xAA, 0x60,               /* PLA, TAY, PLA, TAX, RTS */
+    0x6C, 0x34, 0x0A,                           /* JMP (0A34) */
+    0, 0,
+    100,                                        /* 0A33: how many screens, so 2 seconds */
+    0, 0                                        /* 0A34: what EVNTV was */
+};
+
+/* a byte of the BBC's memory */
+int peek(address) int address;
+{
+    struct { int address; char value; } block;
+    block.address = 0xFFFF0000 + address;
+    OSWord(5, &block);
+    return block.value & 0xFF;
+}
+
+/* hundredths of a second */
+int clock_now()
+{
+    int block[2];
+    OSWord(1, block);
+    return block[0];
+}
+
+print_long()                                    /* 57, and 56 as it is all tabs */
+{
+    int i, s, done;
+    char now[12];
+    for (i = 0; i < 20000; i++) area[i] = '\t';
+    escape_later[0x34] = peek(0x220);
+    escape_later[0x35] = peek(0x221);
+    for (i = 0; i < sizeof(escape_later); i++) poke(0xA00 + i, escape_later[i]);
+    SetEventStatus(ESCAPE, 2);
+    os_call(5, 0, 0);                           /* what is printed goes nowhere */
+    s = FindOutput("lp:", 3);
+    printf("printer %d\n", s > 0);
+    fflush(stdout);
+    sprintf(now, "%d", clock_now());
+    SetGlobalString("began", 5, now, length(now));
+    poke(0x220, 0);
+    poke(0x221, 0xA);
+    os_call(14, 4, 0);
+    SBlockWrite(&done, s, 20000, area);
+    printf("still here\n");
+}
+
+printed()                                       /* 157, typed after 57 */
+{
+    int len, now;
+    char began[12];
+    now = clock_now();
+    GetGlobalString(began, 11, &len, "began", 5);
+    began[len] = 0;
+    now -= atoi(began);                         /* some 7 seconds with the loading, and 26 to print it all */
+    printf("soon %d\n", now < 1400);
+}
+
 textual_times()                                 /* 278 */
 {
     try_time("01 Jan 80 00:00:00");
@@ -1116,6 +1181,8 @@ main(argc, argv) int argc; char *argv[];
     case 11: no_elements(); break;
     case 17: last_comma(); break;
     case 20: dash_inside(); break;
+    case 57: print_long(); break;
+    case 157: printed(); break;
     case 66: delete_open(); break;
     case 70: load_open(); break;
     case 170: load_long(); break;
