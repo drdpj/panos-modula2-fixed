@@ -169,8 +169,8 @@ BEGIN
     END
 END FreeDirectory;
 
-(* Opens a file, and returns its number. Acorn: 15102 *)
-PROCEDURE Use (file : FilePtr) : INTEGER;
+(* Finds a number for a file to be opened with. It is an error if ten files are open. *)
+PROCEDURE FindNumber () : INTEGER;
 VAR
     number : INTEGER;
 BEGIN
@@ -181,9 +181,20 @@ BEGIN
     IF number > 10 THEN
         RETURN FileError (23)
     END;
-    OpenFiles [number].InUse := TRUE;
-    OpenFiles [number].File := file;
-    OpenFiles [number].Length := file^.Length;
+    RETURN number
+END FindNumber;
+
+(* Opens a file, and returns its number. Acorn: 15102 *)
+PROCEDURE Use (file : FilePtr) : INTEGER;
+VAR
+    number : INTEGER;
+BEGIN
+    number := FindNumber ();
+    IF number >= 0 THEN
+        OpenFiles [number].InUse := TRUE;
+        OpenFiles [number].File := file;
+        OpenFiles [number].Length := file^.Length
+    END;
     RETURN number
 END Use;
 
@@ -236,8 +247,12 @@ BEGIN
 END FreeExtents;
 
 (* Makes a file with room for "size" bytes, or for as many as an extent has if that is negative.
-   Then opens it, and returns its number. FAULT: if the name is too long, the store for the file
-   isn't given back. If too many files are open, that is an error, but the new file stays.
+   Then opens it, and returns its number.
+
+   FIXED (#64): the name's length is checked before there is a file. If the name was too long, the
+   store for the file wasn't given back.
+
+   FIXED (#65): so is whether too many files are open. That was an error, but the new file stayed.
    Acorn: 151F9 *)
 PROCEDURE Create (directory : FilePtr; name : ARRAY OF CHAR; size : INTEGER) : INTEGER;
 VAR
@@ -249,6 +264,13 @@ BEGIN
     IF FindIn (directory, name) # 0 THEN
         RETURN FileErrorAbout (FileAlreadyExists, name)
     END;
+    IF LengthC (name) > 15 THEN
+        RETURN FileErrorAbout (BadFileName, name)
+    END;
+    result := FindNumber ();
+    IF result < 0 THEN
+        RETURN result
+    END;
     result := NewExtent (extent, size);
     IF result < 0 THEN
         RETURN result
@@ -259,9 +281,6 @@ BEGIN
         RETURN FileError (6)
     END;
     WITH file^ DO
-        IF LengthC (name) > 15 THEN
-            RETURN FileErrorAbout (BadFileName, name)
-        END;
         CopyCC (name, Name);
         Extents := extent;
         Contents := NIL;
@@ -332,11 +351,15 @@ BEGIN
 END Delete;
 
 (* Makes a directory. FAULT: it is locked from the start, so it can't be deleted or renamed until
-   its attributes are changed. FAULT: if the clock isn't set, that error is returned, though the
-   directory has been made. Acorn: 1536C *)
+   its attributes are changed.
+
+   FIXED (#68): a clock that isn't set doesn't matter, as for a file. It was an error, though the
+   directory had been made.
+   Acorn: 1536C *)
 PROCEDURE CreateDirectory (path : ARRAY OF CHAR) : INTEGER;
 VAR
     result : INTEGER;
+    ignored : INTEGER;
     directory : FilePtr;
     parent : FilePtr;
 BEGIN
@@ -365,8 +388,8 @@ BEGIN
             Length := 0;
             LoadAddress := 0;
             ExecAddress := 0;
-            result := BinaryTime (Stamp);
-            RETURN result
+            ignored := BinaryTime (Stamp);
+            RETURN 0
         END
     END
 END CreateDirectory;
@@ -478,7 +501,8 @@ BEGIN
     RETURN 0
 END CheckAttributes;
 
-(* Opens a file. For output, the size is as in Create. Acorn: 1564A *)
+(* Opens a file. For output, the size is as in Create. FIXED (#65): if too many files are open, a
+   file that is there already is kept. It was replaced by an empty one. Acorn: 1564A *)
 PROCEDURE Open (mode : OpenType; size : INTEGER; VAR number : CARDINAL; path : ARRAY OF CHAR) :
     INTEGER;
 VAR
@@ -523,6 +547,9 @@ BEGIN
                 result := CheckAttributes (file, {1, 3});
                 CopyCC (file^.Name, path);
                 IF result >= 0 THEN
+                    result := FindNumber ()
+                END;
+                IF result >= 0 THEN
                     result := Delete (directory, path)
                 END
             END;
@@ -541,8 +568,8 @@ BEGIN
 END Open;
 
 (* Makes a whole path, which begins at the root. A '-' at the end is taken off. '&' is the root
-   too. FAULT: a '^' is only understood in a path that doesn't begin with the root. In "$.Dir.^"
-   it is a name, which isn't there. Acorn: 15793 *)
+   too. FIXED (#69): a '^' is understood in a path that begins with the root too. In "$.Dir.^" it was
+   a name, which wasn't there. Acorn: 15793 *)
 PROCEDURE WholePath (data : ARRAY OF CHAR; VAR path : ARRAY OF CHAR) : INTEGER;
 VAR
     i : CARDINAL;
@@ -565,15 +592,15 @@ BEGIN
         END
     END;
     IF data [0] = "$" THEN
-        CopyCC (data, path);
-        RETURN 0
+        CopyCC (data, path)
+    ELSE
+        IF data [0] = "@" THEN
+            ExtractCC (data, 1, i, data)
+        ELSIF i # 0 THEN
+            ConcatCC (Dot, data, data)
+        END;
+        ConcatCC (CurrentPath, data, path)
     END;
-    IF data [0] = "@" THEN
-        ExtractCC (data, 1, i, data)
-    ELSIF i # 0 THEN
-        ConcatCC (Dot, data, data)
-    END;
-    ConcatCC (CurrentPath, data, path);
     RemoveCarets (path);
     RETURN 0
 END WholePath;
@@ -582,7 +609,8 @@ END WholePath;
    is loaded, as the check for room uses that length. It was loaded a whole extent at a time, so
    memory after the buffer could be overwritten.
 
-   FAULT: a directory can be renamed to a name inside itself, and is then lost.
+   FIXED (#71): it is an error to rename a directory to a name inside itself, as on a disc. It was
+   done, and the directory was then lost.
 
    FIXED (#72): a new name of more than 16 characters is an error. It stopped the program with a
    range error.
@@ -761,6 +789,10 @@ BEGIN
                         result := WholePath (path, path);
                         IF result < 0 THEN
                             RETURN result
+                        END;
+                        ignored2 := ComparePaths (LastPath, path, relation, difference);
+                        IF relation = Inside THEN
+                            RETURN FileError (33)
                         END;
                         result := FindDirectory (newDirectory, path);
                         IF result >= 0 THEN
@@ -962,6 +994,24 @@ BEGIN
     RETURN offset
 END FindOffset;
 
+(* Fills a file with zeros from its end to where its stream is, if that is further. There have to be
+   extents for them already. *)
+PROCEDURE FillGap (VAR open : OpenFile);
+VAR
+    place : INTEGER;
+    extent : ExtentPtr;
+    atEnd : BOOLEAN;
+BEGIN
+    WHILE open.Length < open.Offset DO
+        place := FindOffset (open.Length, open.File, extent, atEnd, FALSE);
+        REPEAT
+            extent^.Data^ [place] := 0C;
+            INC (place);
+            INC (open.Length)
+        UNTIL (open.Length = open.Offset) OR (place > INTEGER (extent^.High))
+    END
+END FillGap;
+
 (* Closes a file. Acorn: 16193 *)
 PROCEDURE Close (VAR open : OpenFile);
 VAR
@@ -984,8 +1034,9 @@ BEGIN
     open.InUse := FALSE
 END Close;
 
-(* FAULT: a stream can be moved past the end of its file. What is written then comes after bytes
-   that may be anything, and IOBytesOutstanding gives a very large number.
+(* FIXED (#73): if a stream is moved past the end of its file, what is written then comes after
+   zeros, and IOBytesOutstanding gives 0. It came after bytes that could be anything, and
+   IOBytesOutstanding gave a very large number.
 
    FIXED (#74): IOBlockRead ends at the end of the file, as IORead does. It never ended there if the
    last extent had room left, as it went on reading no bytes.
@@ -1051,6 +1102,7 @@ BEGIN
                     IF place < 0 THEN
                         RETURN place
                     ELSE
+                        FillGap (OpenFiles [stream^.File.Number]);
                         extent^.Data^ [place] := CHAR (argument);
                         INC (Offset);
                         IF Offset > Length THEN
@@ -1116,6 +1168,7 @@ BEGIN
                     REPEAT
                         place := FindOffset (Offset, File, extent, atEnd, TRUE);
                         IF place >= 0 THEN
+                            FillGap (OpenFiles [stream^.File.Number]);
                             space := INTEGER (extent^.High) - place + 1;
                             IF left > CARDINAL (space) THEN
                                 part := space
@@ -1149,7 +1202,11 @@ BEGIN
                 result := IOError (IllegalOperation)
             ELSE
                 WITH OpenFiles [stream^.File.Number] DO
-                    stream^.Param := WORD (Length - Offset)
+                    IF Offset > Length THEN
+                        stream^.Param := WORD (0)
+                    ELSE
+                        stream^.Param := WORD (Length - Offset)
+                    END
                 END
             END
     |   IOFlushOut :

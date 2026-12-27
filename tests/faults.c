@@ -50,6 +50,9 @@ extern int SelectInput() asm;
 extern int SelectOutput() asm;
 extern int OutputStream() asm;
 extern int RenameFile() asm;
+extern int CreateFile() asm;
+extern int CreateDirectory() asm;
+extern int SetFileInformation() asm;
 extern int XRun() asm;
 extern int Name() asm;
 extern int DeclareEventHandler() asm;
@@ -832,6 +835,140 @@ store_name()                                    /* 72 */
     printf("still there %X\n", error(r));
 }
 
+store_long_name()                               /* 64 */
+{
+    int i, r, before;
+    for (i = 0; i < 14; i++) {
+        if (i == 6) before = room();            /* by then the texts of 5 errors are kept */
+        r = FindOutput("store:abcdefghijklmnop", 22);
+    }
+    printf("16 letters %X, lost %d\n", error(r), (before - room()) / 8);
+}
+
+/* writes whether there is such a file, and its length */
+is_there(name) char *name;
+{
+    int s, r, n;
+    s = FindInput(name, length(name));
+    if (s < 0) printf("%s: %X\n", name, error(s));
+    else {
+        n = -1;
+        r = BytesOutstanding(&n, s);
+        printf("%s: %X, %d bytes\n", name, error(r), n);
+        CloseStream(s);
+    }
+}
+
+store_ten_open()                                /* 65 */
+{
+    int i, s[10];
+    char name[8];
+    CloseStream(make("store:old", 5));
+    for (i = 0; i < 10; i++) {
+        sprintf(name, "store:%d", i);
+        s[i] = make(name, 1);
+    }
+    printf("new %X", error(FindOutput("store:new", 9)));
+    printf(", made %X", error(CreateFile("store:made", 10, 3)));
+    printf(", old %X\n", error(FindOutput("store:old", 9)));
+    for (i = 0; i < 10; i++) CloseStream(s[i]);
+    is_there("store:new");
+    is_there("store:made");
+    is_there("store:old");
+    is_there("store:9");
+}
+
+store_no_clock()                                /* 68 */
+{
+    int none[2];
+    none[0] = none[1] = 0;
+    OSWord(2, none);
+    printf("file %d, ", CloseStream(make("store:file", 1)));
+    printf("directory %X, ", error(CreateDirectory("store:dir", 9)));
+    printf("again %X\n", error(CreateDirectory("store:dir", 9)));
+}
+
+store_carets()                                  /* 69 */
+{
+    CloseStream(make("store:one", 5));
+    CreateDirectory("store:dir", 9);
+    CreateDirectory("store:dir.sub", 13);
+    CloseStream(make("store:dir.two", 7));
+    is_there("store:dir.^.one");
+    is_there("store:$.dir.^.one");
+    is_there("store:$.dir.sub.^.two");
+    is_there("store:$.dir.sub.^.^.one");
+    is_there("store:$.^.one");
+    is_there("store:&.dir.^.one");
+}
+
+rename(old, new) char *old, *new;
+{
+    printf("%s %s: %X\n", old, new, error(RenameFile(old, length(old), new, length(new))));
+}
+
+store_inside()                                  /* 71 */
+{
+    int about[4], date[2];
+    about[0] = about[1] = about[2] = about[3] = 0;
+    date[0] = date[1] = 0;
+    CreateDirectory("store:dir", 9);
+    CreateDirectory("store:dir.sub", 13);
+    CloseStream(make("store:dir.two", 7));
+    SetFileInformation("store:dir", 9, about, date);    /* it is locked at first */
+    rename("store:dir", "store:Dir.new");
+    rename("store:$.dir", "store:dir.sub.new");
+    is_there("store:dir.two");
+    rename("store:dir", "store:dirs");          /* begins the same, but isn't inside */
+    is_there("store:dirs.two");
+}
+
+/* moves past the end of a file of 5 bytes, writes "xy" there, and reads it all */
+beyond(at, block) int at, block;
+{
+    int s, i, r, n, done, bad;
+    char *dirt;
+    n = Allocate(&dirt, 60000);                 /* so that what is in the store isn't zeros */
+    for (i = 0; n >= 0 && i < 60000; i++) dirt[i] = 'd';
+    Deallocate(dirt);
+    CloseStream(make("store:gap", 5));
+    s = FindUpdate("store:gap", 9);
+    left_at(s, at);
+    printf("read %X, ", error(SReadByte(s)));
+    if (block) r = SBlockWrite(&done, s, 2, "xy");
+    else {
+        SWriteByte(s, 'x');
+        r = SWriteByte(s, 'y');
+    }
+    printf("written %X\n", error(r));
+    CloseStream(s);
+    is_there("store:gap");
+    s = FindInput("store:gap", 9);
+    fill(20000);
+    bad = 0;
+    for (i = 0; i < at; i++) {
+        if (i % 20000 == 0) SBlockRead(&done, s, 20000, area);
+        if (area[i % 20000] != (i < 5 ? 'a' + i : 0)) bad++;
+    }
+    CloseStream(s);
+    s = FindInput("store:gap", 9);
+    SetFileOffset(s, at);
+    r = SReadByte(s);
+    printf("%d wrong, then %c%c\n", bad, r, SReadByte(s));
+    CloseStream(s);
+}
+
+store_beyond()                                  /* 73 */
+{
+    int s;
+    beyond(100, 0);
+    beyond(40000, 1);
+    s = FindUpdate("store:gap", 9);
+    SetFileOffset(s, 50000);                    /* nothing is written, so the file is as long as it was */
+    CloseStream(s);
+    is_there("store:gap");
+}
+
 run_well()                                      /* 58 */
 {
     int r;
@@ -1304,6 +1441,12 @@ main(argc, argv) int argc; char *argv[];
     case 28: full_directory(); break;
     case 74: store_end(); break;
     case 72: store_name(); break;
+    case 64: store_long_name(); break;
+    case 65: store_ten_open(); break;
+    case 68: store_no_clock(); break;
+    case 69: store_carets(); break;
+    case 71: store_inside(); break;
+    case 73: store_beyond(); break;
     case 58: run_well(); break;
     case 109: name_of_c(); break;
     case 108: long_leaf(); break;
