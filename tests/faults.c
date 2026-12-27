@@ -35,6 +35,12 @@ extern int SetFileOffset() asm;
 extern int GetFileOffset() asm;
 extern int SFlushOutput() asm;
 extern int EndOfFile() asm;
+extern int BytesOutstanding() asm;
+extern int BlockRead() asm;
+extern int BlockWrite() asm;
+extern int SelectInput() asm;
+extern int SelectOutput() asm;
+extern int OutputStream() asm;
 extern int RenameFile() asm;
 extern int XRun() asm;
 extern int Name() asm;
@@ -372,6 +378,83 @@ move_past_end()                                 /* 133 */
     printf("moved %X, at %d, end %d\n", r, at, EndOfFile(s));
     CloseStream(s);
     check("adfs::0.$.t.end", 3000);     /* ADFS makes it longer, with what was on the disc */
+}
+
+/* moves a stream, and writes how many bytes are left */
+left_at(s, at) int s, at;
+{
+    int r, n;
+    n = -1;
+    SetFileOffset(s, at);
+    r = BytesOutstanding(&n, s);
+    printf("at %d: %X, %d left\n", at, r, n);
+}
+
+past_end()                                      /* 34 */
+{
+    int s;
+    CloseStream(make("adfs::0.$.t.left", 300));
+    s = FindInput("adfs::0.$.t.left", 16);
+    left_at(s, 100);
+    left_at(s, 300);
+    left_at(s, 900);
+    left_at(s, 299);
+    CloseStream(s);
+    CloseStream(make("adfs::0.$.t.left", 3000));
+    s = FindInput("adfs::0.$.t.left", 16);
+    left_at(s, 2900);
+    left_at(s, 5000);
+    CloseStream(s);
+}
+
+/* tries what an output stream and an input stream can't do, and then what they can */
+refuse(name) char *name;
+{
+    int s, r, q, a, b;
+    s = make(name, 20);
+    a = b = 77;
+    r = SBlockRead(&a, s, 10, area);
+    q = SBlockWrite(&b, s, 10, area);
+    CloseStream(s);
+    printf("%s output: read %X, %d, written %X, %d\n", name, r, a, q, b);
+    s = FindInput(name, length(name));
+    a = b = 77;
+    r = SBlockWrite(&a, s, 10, area);
+    q = SBlockRead(&b, s, 100, area);
+    CloseStream(s);
+    printf("%s input: written %X, %d, read %X, %d\n", name, r, a, q, b);
+}
+
+refused()                                       /* 36 */
+{
+    int s, r, n;
+    refuse("adfs::0.$.t.one");
+    refuse("store:one");
+    s = FindOutput("vdu:", 4);
+    n = 77;
+    r = SBlockRead(&n, s, 10, area);
+    CloseStream(s);
+    printf("vdu: read %X, %d\n", r, n);
+}
+
+none_selected()                                 /* 136 */
+{
+    int s, old, r, q, a, b;
+    CloseStream(make("adfs::0.$.t.one", 20));
+    s = FindInput("adfs::0.$.t.one", 15);
+    SelectInput(s);
+    a = b = 77;
+    r = BlockRead(&a, 10, area);
+    printf("read %X, %d\n", r, a);
+    CloseStream(s);                             /* now none is selected */
+    r = BlockRead(&a, 10, area);
+    old = OutputStream();
+    s = FindOutput("null:", 5);
+    SelectOutput(s);
+    CloseStream(s);
+    q = BlockWrite(&b, 10, area);
+    SelectOutput(old);
+    printf("none: read %X, %d, written %X, %d\n", r, a, q, b);
 }
 
 delete_open()                                   /* 66 */
@@ -878,6 +961,9 @@ main(argc, argv) int argc; char *argv[];
     case 232: flush_output(); break;
     case 33: move_to_end(); break;
     case 133: move_past_end(); break;
+    case 34: past_end(); break;
+    case 36: refused(); break;
+    case 136: none_selected(); break;
     case 66: delete_open(); break;
     case 70: load_open(); break;
     case 170: load_long(); break;
