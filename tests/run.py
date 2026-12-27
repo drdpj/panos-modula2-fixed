@@ -142,6 +142,41 @@ EXPECTED = {
         'part 0, 4 bytes, jz',
     ],
     72: ['16 letters 0', 'back 0', '17 letters 80F0FE13', 'still there 0'],
+    64: ['16 letters 80F0FE13, lost 0'],
+    65: [
+        'new 80F0FE17, made 80F0FE17, old 80F0FE17',
+        'store:new: 80F0FE03',
+        'store:made: 80F0FE03',
+        'store:old: 0, 5 bytes',
+        'store:9: 0, 1 bytes',
+    ],
+    68: ['file 0, directory 0, again 80F0FE14'],
+    69: [
+        'store:dir.^.one: 0, 5 bytes',
+        'store:$.dir.^.one: 0, 5 bytes',
+        'store:$.dir.sub.^.two: 0, 7 bytes',
+        'store:$.dir.sub.^.^.one: 0, 5 bytes',
+        'store:$.^.one: 0, 5 bytes',
+        'store:&.dir.^.one: 0, 5 bytes',
+    ],
+    71: [
+        'store:dir store:Dir.new: 80F0FE21',
+        'store:$.dir store:dir.sub.new: 80F0FE21',
+        'store:dir.two: 0, 7 bytes',
+        'store:dir store:dirs: 0',
+        'store:dirs.two: 0, 7 bytes',
+    ],
+    73: [
+        'at 100: 0, 0 left',
+        'read 80303E09, written 0',
+        'store:gap: 0, 102 bytes',
+        '0 wrong, then xy',
+        'at 40000: 0, 0 left',
+        'read 80303E09, written 0',
+        'store:gap: 0, 40002 bytes',
+        '0 wrong, then xy',
+        'store:gap: 0, 40002 bytes',
+    ],
     58: ['done 0', 'came back 0'],
     24: ['first 80F0FE24', 'again 80F0FE24'],
     108: ['bad name 220, other 0'],
@@ -264,7 +299,7 @@ def try_case(panos, case):
 
 def main(cases):
     ordinary_machine()
-    acorn_panos.SECONDS = 150
+    acorn_panos.SECONDS = 400  # faults.c takes about three minutes to compile
     build()
     acorn_panos.SECONDS = 60
     cases = [int(c) for c in cases] or list(EXPECTED)
