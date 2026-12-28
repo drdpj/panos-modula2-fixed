@@ -38,7 +38,7 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 | 57: Escape is never noticed while printing | fixed | fixed |
 | All the others up to 88 | not fixed: the code with the fault is the same | some: see the list |
 
-**Fixed here:** 1, 3, 4, 5, 7 to 12, 14 to 17, 19 to 62, 64, 65, 66, 68 to 83, 85, 86, 87, 108, 109, 115, 124 and 129.
+**Fixed here:** 1, 3, 4, 5, 7 to 12, 14 to 17, 19 to 62, 64, 65, 66, 68 to 83, 85, 86, 87, 108, 109, 115, 124, 129 and 133.
 
 [The closed issues](https://github.com/drdpj/panos-modula2-fixed/issues?q=is%3Aissue+is%3Aclosed) are always up to date. 109 is a fault of Acorn's C library that Panos now makes harmless.
 

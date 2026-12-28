@@ -107,6 +107,22 @@ EXPECTED = {
         'a/l,by/k: -a stand -other -by me: a=stand -other b=me',
         "a/l,by/k: 'stand'  -by me: a=stand b=me",
     ],
+    1133: [
+        "a/l: I don't know: a=I don't know",
+        "a/l: a 12\" disc: a=a 12\" disc",
+        "a/l: the dogs': a=the dogs'",
+        "a/l,b/k: don't -b x: a=don't b=x",
+        "a/l: don't \\' know: a=don't \\' know",
+        "a/l: I don't know what isn't: a=I don't know what isn't",
+        "a/l,b/k: Don't -b x isn't: a=Don't -b x isn't",
+        "a/l,b/k: say 'one -b two' now -b x: a=say 'one -b two' now b=x",
+        "a/l: 'it isn: error 19 ()",
+        "a/l: say 'one two: error 19 ()",
+        'done 1133',
+        "$ .echo you said it isn't here",
+        "you said it isn't here",
+        "[[[ End of command file '@.say-cmd' ]]]",
+    ],
     57: ['printer 1', '+++ Fatal event: Escape', '+++ Detected by module Event', 'soon 1', 'done 157'],
     45: ['error: none, the next one is it 0', 'control: none, the next one is it 0'],
     46: [
@@ -305,7 +321,8 @@ EXPECTED = {
 }
 LONG = 'a' * 130
 TYPED = {VERSION: ['.echo <sys$version>'], 3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive'], 39: ['faults 39', '.echo alive'], 57: ['faults 57', 'faults 157'],
-         60: ['.debug vdu:', 'faults 60']}  # at the prompt
+         60: ['.debug vdu:', 'faults 60'],
+         1133: ['faults 1133', "say it isn't here"]}  # at the prompt
 ONLY_FIRST = {60}  # it goes on with the whole heap, so only the lines before that are compared
 
 MASTERS = {  # for a case that needs a Master: what its clock says
@@ -377,6 +394,9 @@ def try_case(panos, case):
         (folder / 'hi').write_bytes(b'$ .echo hello\n')
         m2.disc('put', image, folder / 'faults', FOLDER + '._rif')
         m2.disc('put', image, folder / 'hi', FOLDER + '._cmd')
+        if case == 1133:  # issue 133
+            (folder / 'say').write_bytes(b'$ .echo you said <arguments>\n')
+            m2.disc('put', image, folder / 'say', FOLDER + '._cmd')
         typed = TYPED.get(case, [f'faults {case}'])
         return '\n'.join(commands(image, *typed, clock=MASTERS.get(case)))
 
