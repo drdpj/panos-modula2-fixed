@@ -33,7 +33,9 @@ SCREENS = 'few calls 1, all counted 1'
 QUEUE_TOLD = 'called 16, told 1, all accounted for 1'  # one of the queue's 16 places says that some are lost
 TOO_LONG = ['+++ User string result buffer is too small', '+++ Detected by module Parameter']
 OBEYED = ['$ .echo hello', 'hello', "[[[ End of command file 'adfs::0.$.t.hi-cmd' ]]]"]
+VERSION = 1000  # not a fault: what Panos calls itself
 EXPECTED = {
+    VERSION: ['1.4f1'],
     62: ['top 0', 'apart 1', 'second 0', 'third 0'],
     44: ['all 1', 'same stream twice 0, then F0303E06'],
     35: ['read F0303E09, 0 bytes, 0 changed', 'again 9 bytes, xx'],
@@ -302,7 +304,7 @@ EXPECTED = {
     378: ['set 0', 'then 0, 2000-01-01', 'date 0, 01 Jan 00'],
 }
 LONG = 'a' * 130
-TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive'], 39: ['faults 39', '.echo alive'], 57: ['faults 57', 'faults 157'],
+TYPED = {VERSION: ['.echo <sys$version>'], 3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive'], 39: ['faults 39', '.echo alive'], 57: ['faults 57', 'faults 157'],
          60: ['.debug vdu:', 'faults 60']}  # at the prompt
 ONLY_FIRST = {60}  # it goes on with the whole heap, so only the lines before that are compared
 

@@ -6,6 +6,8 @@ Acorn's Panos 1.40, the operating system of the 32016 second processor, with its
 
 [FIXES.md](FIXES.md) has the order the faults are done in, what must not change, and how to add a fix. [tests/](tests/README.md) tries the fixes beside Acorn's Panos. [AGENTS.md](AGENTS.md) is for anyone who works on this, whether a person or an AI assistant.
 
+This Panos calls itself **1.4f1** when it starts and in `SYS$Version`, where Acorn's says 1.4. The number after the `f` goes up with each release: it is in `mod/PanosVersion.mod`.
+
 - **A fault of Acorn's** has [an issue here](https://github.com/drdpj/panos-modula2-fixed/labels/acorn-fault), which is closed when it is fixed. In the source it is marked `FAULT:` until then, and `FIXED (#62):` after, with its number. Issues 1 to 88 have the same numbers in the canonical repository, where they stay open.
 - **A mistake in the replica** is corrected there, and then merged into this one.
 - **A mistake in a fix** belongs in the issues here.
