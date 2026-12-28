@@ -313,15 +313,23 @@ BEGIN
     RETURN GlobalErrorAbout (EnvVarNotFound, EnvName)
 END GetGlobalString;
 
-(* FAULT: if there isn't room for the new value, the old one is lost. Acorn: 0ACD1 *)
+(* FIXED (#38): if there isn't room for the new value, the old one is kept. It was lost.
+   Acorn: 0ACD1 *)
 PROCEDURE SetGlobalString (EnvName, EnvValue: ARRAY OF CHAR): INTEGER;
 VAR
     place : CARDINAL;
+    length : CARDINAL;
+    oldLength : CARDINAL;
 BEGIN
     IF IsReserved (EnvName) THEN
         RETURN GlobalErrorAbout (CantSetReservedString, EnvName)
     END;
     IF Find (EnvName, place) THEN
+        length := LengthC (EnvValue);
+        oldLength := ORD (Buffer^ [ORD (Buffer^ [place]) + place + 1]);
+        IF (length > 255) OR (length > StoreSize - Used + oldLength) THEN
+            RETURN GlobalError (NoRoom)
+        END;
         Remove (place)
     END;
     IF Add (EnvName, EnvValue) THEN
