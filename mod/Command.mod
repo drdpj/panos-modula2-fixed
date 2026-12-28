@@ -1016,7 +1016,8 @@ END ObeyCommands;
            replaced again, so that "Alias$dir" can use "dir" itself. If the arguments don't suit
            the key string of an alias, that is reported, and LineResult says so.
 
-           FAULT: if the new line is empty, the name is left as part of the alias's key.
+           FIXED (#4): if the new line is empty, so is the name, and nothing is done. The name was
+           left as part of the alias's key, and that was run.
            Acorn: 12B39 *)
         PROCEDURE ExpandAliases (VAR name : ARRAY OF CHAR; VAR arguments : ARRAY OF CHAR) :
             INTEGER;
@@ -1065,7 +1066,9 @@ END ObeyCommands;
                         Put ("Aliased => ");
                         PutLine (line)
                     END;
-                    IF Divide (line, name, commandArguments) THEN
+                    IF NOT Divide (line, name, commandArguments) THEN
+                        name [0] := 0C;
+                        RETURN 0
                     END
                 END;
                 RETURN ErrorAbout (2, seen [0])
@@ -1120,7 +1123,7 @@ END ObeyCommands;
                     IF LineResult >= 0 THEN
                         IF name [0] = "." THEN
                             BuiltIn (name, commandArguments)
-                        ELSE
+                        ELSIF name [0] # 0C THEN
                             oldFinished := Finished;
                             oldInteractive := Interactive;
                             Interactive := TRUE;

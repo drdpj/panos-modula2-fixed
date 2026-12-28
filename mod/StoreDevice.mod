@@ -199,7 +199,10 @@ BEGIN
 END Use;
 
 (* Makes an extent for this many bytes, or for as many as there is room for, up to a limit, if the
-   size is negative. For no bytes it is NIL. Acorn: 1515C *)
+   size is negative. For no bytes it is NIL.
+
+   FIXED (#129): it is NIL too if there is only room for the 16 bytes at its start. The file kept
+   the extent that had been given back, and Panos stopped when the file was deleted. Acorn: 1515C *)
 PROCEDURE NewExtent (VAR extent : ExtentPtr; size : INTEGER) : INTEGER;
 VAR
     result : INTEGER;
@@ -219,6 +222,7 @@ BEGIN
         END;
         IF size <= 16 THEN
             SystemDeallocate (extent);
+            extent := NIL;
             RETURN FileError (6)
         ELSE
             WITH extent^ DO

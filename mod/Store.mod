@@ -57,11 +57,11 @@ VAR
     FirstFree : CARDINAL; (* no entry before this one is free *)
     Used : MapPtr; (* the entries that are in use *)
 
-(* Describes the heap, and stops Panos. FAULT: the first message should be "*NStore failure!*N",
-   but the last '*' is a '!'. Acorn: 01CF0 *)
+(* Describes the heap, and stops Panos. FIXED (#60): the first message ends its line. It had
+   '!' for the last '*'. Acorn: 01CF0 *)
 PROCEDURE StoreCorrupted;
 BEGIN
-    WriteS ("*NStore failure!!N");
+    WriteS ("*NStore failure!*N");
     DescribeUsedChain;
     Panic ("Store corrupted")
 END StoreCorrupted;

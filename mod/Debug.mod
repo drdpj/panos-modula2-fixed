@@ -105,9 +105,9 @@ BEGIN
                WrchProc( ' ' ) ;
                WrchProc( ' ' ) ;
       |  'P' : WrchProc( 14C ) ;
-      (* FAULT: these two are the wrong way round. *)
-      |  '"' : WrchProc( "'" ) ;
-      |  "'" : WrchProc( '"' ) ;
+      (* FIXED (#8): these two were the wrong way round. *)
+      |  '"' : WrchProc( '"' ) ;
+      |  "'" : WrchProc( "'" ) ;
       |  'X' : IF ( I + 1 ) < Length THEN
                   HexChars( CharArray[ I ] , CharArray[ I+1 ] ) ;
                   INC( I , 2 ) ;

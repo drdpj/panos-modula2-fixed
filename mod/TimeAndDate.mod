@@ -66,7 +66,7 @@ END FullYear;
 
 (* Is there such a time? The year is from 1900, and those from 1910 to 2099 are accepted.
 
-   FAULT: a day of 0 is accepted.
+   FIXED (#77): a day of 0 is refused. It was accepted.
 
    FIXED (#78): no year after 1999 was accepted, though a time stamp has room for them. Years with
    two digits were all 19xx: see FullYear.
@@ -86,8 +86,8 @@ BEGIN
         ELSE
             days := ORD (tim.Month IN {1, 3, 5, 7, 8, 10, 12}) + 30
         END;
-        RETURN (tim.Day <= days) AND (tim.Hour < 24) AND (tim.Minute < 60) AND (tim.Second < 60) AND
-            (tim.CentiSecond < 100)
+        RETURN (1 <= tim.Day) AND (tim.Day <= days) AND (tim.Hour < 24) AND (tim.Minute < 60) AND
+            (tim.Second < 60) AND (tim.CentiSecond < 100)
     END;
     RETURN FALSE
 END ValidTime;

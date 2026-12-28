@@ -78,4 +78,6 @@ It may be a mistake, so find out why. Some things depend only on how large Panos
 
 ## What isn't tested
 
+For the Econet's faults (25, 43 and 55), `faults.c` puts some 6502 code in the BBC Micro that answers as an Econet would, and lets ADFS be the file server. That shows what Panos does with the answers, but not that a real file server gives them.
+
 These are tests of what programs can see, and of what can be typed (`TYPED` in `run.py`). A fault in something that no program can call directly needs a command, or a program that leads to it.
