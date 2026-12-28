@@ -191,6 +191,18 @@ EXPECTED = {
         '1986-02-01 11:23:12.14: 3F 4060188E, 1986-02-01 11:23:12.14, 01 Feb 86 11:23:12',
         '31 Jan 86 11:23:12: 3F 3FDC4280, 1986-01-31 11:23:12.00, 31 Jan 86 11:23:12',
     ],
+    29: [
+        'adfs::0.$.t.src, : 3 one-mod plain two-def',
+        'adfs::0.$.t.src-, : 3 one-mod plain two-def',
+        'adfs::0.$.t.src-, -mod: 1 one-mod',
+        'adfs::0.$.t.none-, : 80F0FE09',
+        'store:src-, -mod: 1 one-mod',
+        'store:-, : 80F0FE0B',
+    ],
+    67: [
+        'store:dir: locked 1, renamed 0, deleted 0',
+        'adfs::0.$.t.dir: locked 1, renamed 0, deleted 0',
+    ],
     82: [
         '4 of -mod: 2 files, 0 bytes left on the stack',
         '4 of -def: 1 files, 0 bytes left on the stack',

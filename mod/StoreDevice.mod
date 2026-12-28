@@ -360,8 +360,9 @@ BEGIN
     RETURN 0
 END Delete;
 
-(* Makes a directory. FAULT: it is locked from the start, so it can't be deleted or renamed until
-   its attributes are changed.
+(* Makes a directory. It is locked from the start, so it can't be deleted or renamed until its
+   attributes are changed. That was listed as a fault (#67), but a new directory is locked by ADFS
+   too.
 
    FIXED (#68): a clock that isn't set doesn't matter, as for a file. It was an error, though the
    directory had been made.
