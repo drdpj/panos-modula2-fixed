@@ -59,6 +59,10 @@ extern int SetFileInformation() asm;
 extern int XRun() asm;
 extern int Name() asm;
 extern int AddDevice() asm;
+extern int DeclareConditionHandler() asm;
+extern int Obey() asm;
+extern int ObeyFile() asm;
+extern int XFindInput() asm;
 extern int GetDirEntry() asm;
 extern int XGetGlobalStringName() asm;
 extern int XInitDirRead() asm;
@@ -807,7 +811,7 @@ no_count()                                      /* 31 */
 
 try_obey()                                          /* 59 */
 {
-    /* hi-cmd writes "hello". The result isn't shown, as issue 1 leaves it unset after a command file */
+    /* hi-cmd writes "hello". For its result, see case 1 */
     soil();
     CallRunOrObey("hi", 2, "adfs::0.$.t.hi", 14, "", 0);
 }
@@ -2056,6 +2060,49 @@ new_directory(name, new) char *name, *new;      /* 67: these are the same on bot
     printf("deleted %d\n", DeleteFile(name, length(name)) >= 0);
 }
 
+/* what a command file ended with */
+obeyed(name) char *name;
+{
+    int r, result;
+    soil();
+    r = Obey(name, length(name), "", 0);
+    printf("ended with %X\n", error(r));
+    fflush(stdout);
+    soil();
+    result = 1234;
+    r = ObeyFile(&result, name, length(name), "it", 2, "", 0);
+    printf("%X, ended with %X\n", error(r), result);
+    fflush(stdout);
+}
+
+command_result()                                /* 1 */
+{
+    int s;
+    obeyed("adfs::0.$.t.hi-cmd");
+    s = FindOutput("adfs::0.$.t.no-cmd", 18);
+    SBlockWrite(&s, s, 8, "$nosuch\n");
+    CloseStream(s);
+    obeyed("adfs::0.$.t.no-cmd");
+}
+
+int forget;                                     /* what the handler says isn't known */
+
+int go_on(request, reason, place, cause) int request, reason, *place, *cause;
+{
+    if (request != 2) return 0;                 /* 2 is an error in this program */
+    cause[0] &= ~forget;
+    return 1;                                   /* it is dealt with */
+}
+
+cannot_resume(n) int n;                         /* 39, and 139 for one that can */
+{
+    DeclareConditionHandler(go_on);
+    forget = n == 39 ? 2 : 0;                   /* the stack pointer */
+    fflush(stdout);
+    XFindInput("adfs::0.$.t.none", 16);
+    printf("went on\n");
+}
+
 main(argc, argv) int argc; char *argv[];
 {
     int n, i;
@@ -2124,6 +2171,8 @@ main(argc, argv) int argc; char *argv[];
     case 55: network_printer(); break;
     case 60: damage(); break;
     case 77: no_day(); break;
+    case 1: command_result(); break;
+    case 39: case 139: cannot_resume(n); break;
     case 29: last_dash(); break;
     case 67: new_directory("store:dir", "store:new"); new_directory("adfs::0.$.t.dir", "adfs::0.$.t.new"); break;
     case 82: last_argument(); break;
