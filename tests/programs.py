@@ -127,7 +127,7 @@ def compare(group, theirs, ours):
 
 
 def main(groups):
-    run.acorn_panos.SECONDS = 200
+    run.acorn_panos.SECONDS = 400  # as in run.py
     run.build()  # with 4 MB
     run.ordinary_machine()
     bad = 0
