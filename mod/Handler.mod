@@ -487,15 +487,15 @@ END ListCalls;
 
 (* The program can go on, as one of its handlers has dealt with the error.
 
-   FAULT: this always goes on, though it checks that the program counter, stack pointer, frame
-   pointer and module are known. The fault is in the compiler: its branch looks at flags that
-   the instruction before it doesn't set. Acorn: 0CF10 *)
+   FIXED (#39): the program ends with an error if its program counter, stack pointer, frame pointer
+   or module isn't known. This always went on, and then Resume stopped Panos. The fault was in the
+   compiler: for a ">=" between sets, its branch looks at flags that the instruction before it
+   doesn't set. Acorn: 0CF10 *)
 PROCEDURE Continue (place : UsersEnvironmentPTR);
 VAR
     unused : CARDINAL;
 BEGIN
-    IF place^.Validity >= RegisterSet {pc, sp1, fp, mod} THEN
-    ELSE
+    IF RegisterSet {pc, sp1, fp, mod} - place^.Validity # RegisterSet {} THEN
         HandlerError (1)
     END;
     Signalling := FALSE;

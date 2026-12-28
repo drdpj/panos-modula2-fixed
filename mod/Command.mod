@@ -346,13 +346,15 @@ END Obey;
 (* Obeys a command file, as a program. If the program is ended by Stop, as it is after "-help",
    that comes back to here. What was being obeyed before goes on as it was.
 
-   FAULT: this never sets Result, though those who call it look at it. Acorn: 11B3A *)
+   FIXED (#1): Result is set too, as those who call this look at it. After a command file that ended
+   well it was whatever had been on the stack. Acorn: 11B3A *)
 PROCEDURE ObeyCommands (VAR Result : INTEGER; information : ADDRESS;
                         FileName, ProcedureName, ProgramName, ArgumentString : ARRAY OF CHAR) :
                             INTEGER;
 BEGIN
-    RETURN CallCommandProc (Obey, Result, information, FileName, ProcedureName, ProgramName,
-        ArgumentString)
+    Result := CallCommandProc (Obey, Result, information, FileName, ProcedureName, ProgramName,
+        ArgumentString);
+    RETURN Result
 END ObeyCommands;
 
     (* Are the lines of a command file shown? The file's own argument "Verbose" says so, or the
