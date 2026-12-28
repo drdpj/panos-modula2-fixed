@@ -285,8 +285,8 @@ S_%Module.
         TwoCalls    PhysicalDirRead, 4, File, 4, XFile
         TwoCalls    PhysicalDirReadWithInfo, 4, File, 4, XFile
         TwoCalls    StoreFileAddress, 4, File, 3, XFile
-; FAULT: the second number should be 7. The last parameter is never passed on, and stays on the stack.
-        TwoCalls    InitDirRead, 7, File, 6, XFile
+; FIXED (#82): the second number was 6, so the last parameter was never passed on, and stayed on the stack.
+        TwoCalls    InitDirRead, 7, File, 7, XFile
         TwoCalls    GetDirEntry, 6, File, 5, XFile
         TwoCalls    EndDirRead, 1, File, 1, XFile
         OneCall     IsWild, 2, File
@@ -339,8 +339,8 @@ S_%Module.
         TwoCalls    SetGlobalString, 4, GlobalString, 4, GlobalString
         TwoCalls    GetGlobalString, 5, GlobalString, 4, GlobalString
         TwoCalls    DeleteGlobalString, 2, GlobalString, 2, GlobalString
-; FAULT: the second number should be 4. The last parameter is never passed on, and stays on the stack.
-        TwoCalls    GetGlobalStringName, 4, GlobalString, 3, GlobalString
+; FIXED (#83): the second number was 3, so the last parameter was never passed on, and stayed on the stack.
+        TwoCalls    GetGlobalStringName, 4, GlobalString, 4, GlobalString
         EndModule   GlobalString
 
         StartModule Program

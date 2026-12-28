@@ -191,6 +191,12 @@ EXPECTED = {
         '1986-02-01 11:23:12.14: 3F 4060188E, 1986-02-01 11:23:12.14, 01 Feb 86 11:23:12',
         '31 Jan 86 11:23:12: 3F 3FDC4280, 1986-01-31 11:23:12.00, 31 Jan 86 11:23:12',
     ],
+    82: [
+        '4 of -mod: 2 files, 0 bytes left on the stack',
+        '4 of -def: 1 files, 0 bytes left on the stack',
+        '4 of -models: 2 files, 0 bytes left on the stack',
+    ],
+    83: [f'{i}: the same, 0 bytes left on the stack' for i in range(3)],
     129: ['written 80F0FE06, closed 0', 'deleted 0'],
     51: ['mine.Plain: 0, right 1', 'mine.Value: 0, 1234'],
     52: ['mine.Value: 0, 1234', 'mine.Value: 80A04E00, (), 77', 'mine.Value: 80A04E00, (), 77'],

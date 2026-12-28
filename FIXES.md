@@ -18,7 +18,7 @@ The faults that damaged memory, or made Panos hang or stop, came first, then tho
 
 | | Issues |
 |---|---|
-| Could break programs | 1, 29, 39, 67, 82, 83 |
+| Could break programs | 1, 29, 39, 67 |
 | To be left as they are, as programs may rely on them | 2, 6, 13, 18 |
 | No visible effect | 63, 84, 88 |
 
@@ -39,7 +39,7 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 | 57: Escape is never noticed while printing | fixed | fixed |
 | All the others up to 88 | not fixed: the code with the fault is the same | some: see the list |
 
-**Fixed here:** 3, 4, 5, 7 to 12, 14 to 17, 19 to 28, 30 to 38, 40 to 62, 64, 65, 66, 68 to 81, 85, 86, 87, 108, 109, 115, 124 and 129.
+**Fixed here:** 3, 4, 5, 7 to 12, 14 to 17, 19 to 28, 30 to 38, 40 to 62, 64, 65, 66, 68 to 83, 85, 86, 87, 108, 109, 115, 124 and 129.
 
 [The closed issues](https://github.com/drdpj/panos-modula2-fixed/issues?q=is%3Aissue+is%3Aclosed) are always up to date. 109 is a fault of Acorn's C library that Panos now makes harmless.
 
@@ -47,7 +47,7 @@ Acorn made a later Panos, 1.42. It is on a disc of theirs for testing the floati
 
 ## Known traps
 
-- **82 and 83.** Don't only raise the number of words in `LinkTable`. For `XInitDirRead`, Acorn's own utilities push 7 words, but other compiled programs push 6. The missing word should be passed on, while the call still takes 6 off the stack. 83 needs the same, with 3.
+- **The sizes in `LinkTable`** are what each call takes off the stack, so they mustn't change for a call that works. Those of `XInitDirRead` (#82) and `XGetGlobalStringName` (#83) were one word too small, and are what the definition modules say now. Acorn's own utilities pass all 7 words to the first. The two TBI programs have a piece of code that passes 6, but the one it leaves out is the handle, so it never worked, and nothing in them calls it. No program that was looked at calls the second.
 - **2, 6, 13 and 18** should stay as they are. A fix would refuse command lines, numbers or key strings that are accepted today.
 - **The size of Panos matters to C programs.** Each writes a zero at a place that it never set, before its `main`. `Name` in `Program` makes that harmless (#109), so leave that part as it is.
 - **1, 29 and 39** turn something that succeeds now into an error, so they need trying with real programs first.
