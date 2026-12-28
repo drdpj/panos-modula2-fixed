@@ -85,6 +85,7 @@ GROUPS = {  # commands, and the files that they make
     ),
 }  # fmt: skip
 CHANGES = re.compile(r'\d\d:\d\d(:\d\d)?(\.\d\d)?')  # the time
+VERSIONS = re.compile(r'(?m)^(SYS\$Version +)"1\.4(f\d+)?"$')  # Acorn's and ours, in "show var *"
 TIME_IN_FILE = re.compile(rb'\d\d:\d\d:\d\d')  # the C compiler puts it in an object file
 
 
@@ -105,7 +106,8 @@ def work(panos, group):
             run.m2.disc('get', image, file, temporary, '--replace')
             content = (folder / file.rpartition('.')[2]).read_bytes()
             made[file] = TIME_IN_FILE.sub(b'(time)', content)
-        return [CHANGES.sub('(time)', text) for text in said], made
+        said = [VERSIONS.sub(r'\1(version)', CHANGES.sub('(time)', text)) for text in said]
+        return said, made
 
 
 def compare(group, theirs, ours):
