@@ -628,6 +628,20 @@ dash_inside()                                   /* 20 */
     values_of("a/l,by/k", "'stand'  -by me");
 }
 
+apostrophe()                                    /* 1133 */
+{
+    values_of("a/l", "I don't know");
+    values_of("a/l", "a 12\" disc");
+    values_of("a/l", "the dogs'");
+    values_of("a/l,b/k", "don't -b x");
+    values_of("a/l", "don't \\' know");
+    values_of("a/l", "I don't know what isn't");      /* these are as they were */
+    values_of("a/l,b/k", "Don't -b x isn't");
+    values_of("a/l,b/k", "say 'one -b two' now -b x");
+    values_of("a/l", "'it isn");
+    values_of("a/l", "say 'one two");
+}
+
 close_selected()                                /* 45 */
 {
     int old, s, r, q, again;
@@ -2128,6 +2142,7 @@ main(argc, argv) int argc; char *argv[];
     case 11: no_elements(); break;
     case 17: last_comma(); break;
     case 20: dash_inside(); break;
+    case 1133: apostrophe(); break;
     case 57: print_long(); break;
     case 157: printed(); break;
     case 45: close_selected(); break;

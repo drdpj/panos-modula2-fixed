@@ -1056,11 +1056,32 @@ VAR
                             RETURN FALSE
         END Find;
 
+        (* Is there another of this quote in the rest of the text? It isn't in Acorn's program:
+           FIXED (#133) *)
+        PROCEDURE IsClosed (quote : CHAR) : BOOLEAN;
+        VAR
+                            place : CARDINAL;
+        BEGIN
+                            place := Offset;
+                            WHILE place < TextLength DO
+                                IF Characters^ [place] = quote THEN
+                                    RETURN TRUE
+                                ELSIF Characters^ [place] = "\" THEN
+                                    INC (place)     (* the character after it doesn't close it *)
+                                END;
+                                INC (place)
+                            END;
+                            RETURN FALSE
+        END IsClosed;
+
         (* Makes the word all the text for a keyword with option L or R.
 
            FIXED (#19): the word that was there is given back. It wasn't.
 
            FIXED (#20): only a '-' that begins a word can end the text. One inside a word did too.
+
+           FIXED (#133): a quote inside a word, as in "isn't", is an ordinary character if there isn't
+           another to close it. It was an error.
            Acorn: 0F499 *)
         PROCEDURE TakeText (type : TypeOfArgument; VAR text : String);
         VAR
@@ -1071,6 +1092,7 @@ VAR
                             error : INTEGER;
                             ch : CHAR;
                             quoted : BOOLEAN;
+                            begins : BOOLEAN;
         BEGIN
                             DisposeString (text);
                             IF type = RestType THEN
@@ -1089,14 +1111,16 @@ VAR
                                     SkipSpace;
                                     IF Next (ch) THEN
                                     INC (words);
-                                    IF (ch = "-") AND ((words = 1) OR (LastOffset # end)) THEN
+                                    begins := (words = 1) OR (LastOffset # end);
+                                    IF (ch = "-") AND begins THEN
                                         IF ReadWord (TRUE, "  ", word) AND Find (word, FALSE, named,
                                             error) THEN
                                             Offset := end;
                                             DEC (words);
                                             EXIT
                                         END
-                                    ELSIF (ch = "'") OR (ch = '"') THEN
+                                    ELSIF ((ch = "'") OR (ch = '"')) AND (begins OR IsClosed (ch))
+                                        THEN
                                         Back;
                                         IF ReadWord (TRUE, "  ", word) THEN
                                             quoted := Quoted
