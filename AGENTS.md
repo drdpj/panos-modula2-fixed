@@ -39,6 +39,7 @@ python tests/run.py 62           # runs the case for issue 62
 python tests/programs.py         # checks that Acorn's own programs do the same on both
 ```
 
+- For a release, `tools/make_floppy.py` puts a `PanData` on disc 1 of Acorn's installation discs, and `tools/make_source_discs.py` makes the discs of the source, for DFS and ADFS, from which Panos can build itself. The images go with the release, and never in the repository.
 - Compile again every module whose source has changed, and everything that imports a definition module that has. `m2.py` doesn't work that out.
 - `link.py` ends by saying which modules differ from Acorn's. Those should be the ones with fixes, and those that the replica never matched (see [its STATUS.md](https://github.com/drdpj/panos-modula2/blob/main/STATUS.md)).
 - `m2.py`, `run.py` and `programs.py` start up to six emulators at once, and `MACHINES` changes that for the last two. Run one of them at a time: with too many emulators, a command can reach its time limit and look like a fault.

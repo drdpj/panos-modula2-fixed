@@ -21,6 +21,15 @@ cp panos.dat disc.dat
 python tools/make_disc.py disc.dat     # ACORNDW says where AcornDiskWrangler's program is
 ```
 
+**Or use the source discs of a release**, which need nothing but Panos on a hard disc. They have everything that is needed to build it: the source, the compiler, the assembler, the linker and the build script. There are two sets, with the same files. Use one of them:
+
+| Set | For | With each disc in drive 0, type |
+|---|---|---|
+| Four DFS discs | any machine | `dfs::0.Install` |
+| Two ADFS discs | a machine whose ADFS can read floppies. Acorn's 1.40, for a hard disc with a 32016, can't. ADFS 1.30 can, and works with a 32016 if it has the [patched Pandora](https://github.com/drdpj/pandora-adfs-fix) | `adfs::4.$.Install` |
+
+`tools/make_source_discs.py` makes them.
+
 Start Panos from `disc.dat`, and type:
 
 ```
@@ -30,6 +39,32 @@ Start Panos from `disc.dat`, and type:
 That compiles 47 modules, assembles 10 files and links them. It takes about 36 minutes in Beebium at full speed. The result is `$.P14._rif.PanData`. To start from it, put it in the place of `$.PanosLib.PanosData` **on a copy** of the disc.
 
 `Build-cmd` is that command file, and `PanData-lnk` is the linker's list of files. `make_disc.py` writes both. The linker gives one warning, that `MOD2_DATA` isn't used. That is right: `asm/MOD2_DATA.asm` says what it is for.
+
+## Installing it
+
+A release has **a replacement for disc 1** of the seven that Acorn's Panos 1.40 came on. It is Acorn's disc, with the new `PanData` in place of the old one and an `Upgrade` command. The other six discs don't have `PanData`, so they stay as they are.
+
+**To upgrade a hard disc that has Panos 1.40, this disc is all you need.** Make a copy of the hard disc first. Then start Panos from the hard disc, put the new disc in drive 0, and type:
+
+```
+dfs::0.Upgrade
+```
+
+Press CTRL-BREAK, and start Panos again. It says 1.4f1. Only one file is replaced, `adfs::0.$.PanosLib.PanosData`, and the old one is kept beside it as `PanosOld`. To go back to that:
+
+```
+copy adfs::0.$.PanosLib.PanosOld adfs::0.$.PanosLib.PanosData -exact -force
+```
+
+If there is a `PanosOld` already, `Upgrade` says so and leaves it alone, so it stays the Panos that you had first.
+
+**To install Panos on a new hard disc**, do as Acorn's guide says, with this disc in place of disc 1.
+
+`tools/make_floppy.py` makes the disc, from Acorn's and a `PanData`:
+
+```sh
+python tools/make_floppy.py disc1.dsd PanData new-disc1.dsd
+```
 
 ## The source that the fixes start from
 
