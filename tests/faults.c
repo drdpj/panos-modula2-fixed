@@ -59,6 +59,8 @@ extern int SetFileInformation() asm;
 extern int XRun() asm;
 extern int Name() asm;
 extern int AddDevice() asm;
+extern int XGetGlobalStringName() asm;
+extern int XInitDirRead() asm;
 extern int ControlEventVariable() asm;
 extern int Dump() asm;
 extern int GetErrorMessage() asm;
@@ -1965,6 +1967,54 @@ no_day()                                        /* 77 */
     try_time("31 Jan 86 11:23:12");
 }
 
+/* where the stack is, to see whether a call leaves something on it */
+int stack_now(n) int n;
+{
+    return (int) &n;
+}
+
+signals_directory(extension, n) char *extension; int n;
+{
+    int r, handle, before;
+    before = stack_now(0);
+    r = XInitDirRead(&handle, "store:", 6, 0, 0, extension, n);
+    before -= stack_now(0);
+    printf("%d of %s: %d files, %d bytes left on the stack\n", n, extension, r, before);
+    EndDirRead(handle);
+}
+
+last_argument()                                 /* 82 */
+{
+    CloseStream(make("store:one-mod", 5));
+    CloseStream(make("store:two-mod", 5));
+    CloseStream(make("store:one-def", 5));
+    signals_directory("-mod", 4);
+    signals_directory("-def", 4);
+    signals_directory("-models", 4);            /* only the first 4 letters are the extension */
+}
+
+name_by_number()                                /* 83 */
+{
+    int i, n, len, before;
+    char name[40], other[40];
+    for (i = 0; i < 3; i++) {
+        GetGlobalStringName(other, 39, &len, i);
+        other[len] = 0;
+        n = 0;
+        before = stack_now(0);
+        XGetGlobalStringName(name, 39, &n, i);
+        before -= stack_now(0);
+        name[n] = 0;
+        printf("%d: %s, %d bytes left on the stack\n", i, n > 0 && same_text(name, other) ? "the same" : "wrong", before);
+    }
+}
+
+int same_text(a, b) char *a, *b;
+{
+    while (*a != 0 && *a == *b) a++, b++;
+    return *a == *b;
+}
+
 main(argc, argv) int argc; char *argv[];
 {
     int n, i;
@@ -2033,6 +2083,8 @@ main(argc, argv) int argc; char *argv[];
     case 55: network_printer(); break;
     case 60: damage(); break;
     case 77: no_day(); break;
+    case 82: last_argument(); break;
+    case 83: name_by_number(); break;
     case 64: store_long_name(); break;
     case 124: store_sixteen(); break;
     case 65: store_ten_open(); break;
