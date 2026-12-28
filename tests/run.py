@@ -163,6 +163,35 @@ EXPECTED = {
         'mine.XXtwo: 0, the one that signals',
         'mine.XAlone: 80A04E02, (XAlone), not called',
     ],
+    4: ['nothing 0', 'with a word 0', 'word', 'something 0'],
+    7: [
+        '6 in 10: 0, 5, -1234',
+        '5 in 10: 0, 5, -1234',
+        '6 in 16: 0, 6, -16_FF',
+        '5 in 16: 80110E01',
+        '4 in 10: 80110E01',
+    ],
+    23: ['dumped 0', 'full 80C0CEC6'],
+    25: ['nfs 0', 'time 2026-12-23 12:34'],
+    225: ['nfs 0', 'time 1986-12-23 12:34'],
+    26: [
+        "File name ':0.$.t.50%off' is illegal",
+        "File name ':0.$.t.%off%' is illegal",
+        'File not found: adfs::0.$.t.plain',
+        "Bad device name '<unknown>'",
+    ],
+    41: ['action 80808E01', 'action 80808E01', 'address 80808E05', 'right 0, taken 0, stopped 0'],
+    42: ['80808E01, lost 0'],
+    43: ['nfs 0', '0, 2026-12-23 00:00:00.00', '0, 1994-12-23 00:00:00.00'],
+    55: ['nfs 0', 'station 0', 'name 0', 'refused 80C0CEA9', 'Not there'],
+    60: ['', 'Store failure!', 'Module Table:'],
+    77: [
+        '1986-02-00 11:23:12.14: 80606E02',
+        '00 Feb 86 11:23:12: 80606E02',
+        '1986-02-01 11:23:12.14: 3F 4060188E, 1986-02-01 11:23:12.14, 01 Feb 86 11:23:12',
+        '31 Jan 86 11:23:12: 3F 3FDC4280, 1986-01-31 11:23:12.00, 31 Jan 86 11:23:12',
+    ],
+    129: ['written 80F0FE06, closed 0', 'deleted 0'],
     51: ['mine.Plain: 0, right 1', 'mine.Value: 0, 1234'],
     52: ['mine.Value: 0, 1234', 'mine.Value: 80A04E00, (), 77', 'mine.Value: 80A04E00, (), 77'],
     53: ["mine.Value: 80A04E02, (None), didn't run"],
@@ -251,7 +280,9 @@ EXPECTED = {
     378: ['set 0', 'then 0, 2000-01-01', 'date 0, 01 Jan 00'],
 }
 LONG = 'a' * 130
-TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive'], 57: ['faults 57', 'faults 157']}  # at the prompt
+TYPED = {3: [f'.obey {LONG}', f'.run {LONG}', '.echo alive'], 186: ['faults 186', '.echo alive'], 57: ['faults 57', 'faults 157'],
+         60: ['.debug vdu:', 'faults 60']}  # at the prompt
+ONLY_FIRST = {60}  # it goes on with the whole heap, so only the lines before that are compared
 
 MASTERS = {  # for a case that needs a Master: what its clock says
     54: '2026-12-23T12:34',
@@ -327,9 +358,9 @@ def try_case(panos, case):
 
 
 def main(cases):
-    ordinary_machine()
     acorn_panos.SECONDS = 400  # faults.c takes about three minutes to compile
-    build()
+    build()  # with 4 MB, as the compiler fails on it with 1
+    ordinary_machine()
     acorn_panos.SECONDS = 60
     cases = [int(c) for c in cases] or list(EXPECTED)
     bad = 0
@@ -339,7 +370,8 @@ def main(cases):
             theirs, ours = theirs.result(), ours.result()
             last = [] if case in TYPED else [f'done {case}']
             theirs, ours = ([l.strip() for l in text.splitlines()] for text in (theirs, ours))
-            good = ours == EXPECTED.get(case, []) + last
+            expected = EXPECTED.get(case, []) + last
+            good = (ours[: len(expected)] if case in ONLY_FIRST else ours) == expected
             bad += not good
             print(f"== {case}: {'right' if good else 'WRONG'}")
             for name, text in (("Acorn's", theirs), ('ours', ours)):

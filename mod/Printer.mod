@@ -40,7 +40,9 @@ VAR
     SinceEscape : CARDINAL; (* characters *)
     Spooler : SpoolerName;
 
-(* Acorn: 13BFF *)
+(* FIXED (#55): if the network's printer server can't be set, that is an error. It wasn't noticed,
+   as TKCALL gives a CARDINAL. And if a printer was found by its name, the result was never set, so
+   that could look like an error. Acorn: 13BFF *)
 PROCEDURE PrinterDriver (operation : DeviceOperation; name, data : ARRAY OF CHAR;
                          interface : DevInterfaceP) : INTEGER;
 VAR
@@ -125,6 +127,8 @@ BEGIN
                     END;
                     IF station = 0 THEN
                         result := FileErrorAbout (BadNetworkID, server)
+                    ELSE
+                        result := 0
                     END
                 ELSE
                     FOR i := 1 TO count DO
@@ -138,10 +142,10 @@ BEGIN
             number [0] := 3C;
             number [1] := CHAR (station);
             number [2] := CHAR (network);
-            (* FAULT: this can't be true, as TKCALL gives a CARDINAL. So if there is no such printer
-               server, that isn't an error. *)
-            IF TKCALL (7, 19, ADR (number [0])) < 0 THEN
-                result := BBCError (REGISTER (1))
+            ignored := TKCALL (7, 19, ADR (number [0]));
+            status := REGISTER (1);
+            IF ignored < 0 THEN
+                result := BBCError (status)
             END;
             IF result < 0 THEN
                 Spooler [0] := 0C;

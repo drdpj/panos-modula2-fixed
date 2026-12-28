@@ -127,9 +127,9 @@ def compare(group, theirs, ours):
 
 
 def main(groups):
-    run.ordinary_machine()
     run.acorn_panos.SECONDS = 200
-    run.build()
+    run.build()  # with 4 MB
+    run.ordinary_machine()
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(run.MACHINES) as pool:
         both = {

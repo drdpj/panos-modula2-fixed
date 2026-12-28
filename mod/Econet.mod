@@ -212,7 +212,8 @@ BEGIN
     RETURN FALSE
 END HasEconet;
 
-(* FAULT: the year is 1981 and four bits, so it can't be after 1996.
+(* FIXED (#25): the year is 1981 and seven bits. Later file servers put the highest three above the
+   day, and others leave those as 0. Only the other four were used, so it couldn't be after 1996.
    Acorn: 13B2E *)
 PROCEDURE SetTimeFromServer;
 VAR
@@ -228,8 +229,9 @@ BEGIN
     buffer [3] := 20C;
     result := TKCALL (7, 20, ADR (buffer [0]));
     IF ORD (buffer [3]) = 0 THEN
-        result := BinaryTimeOfParts (stamp, ORD (buffer [5]) DIV 16 + 81, ORD (buffer [5]) MOD 16, ORD
-            (buffer [4]), ORD (buffer [6]), ORD (buffer [7]), ORD (buffer [8]), 0);
+        result := BinaryTimeOfParts (stamp, ORD (buffer [4]) DIV 32 * 16 + ORD (buffer [5]) DIV 16 +
+            81, ORD (buffer [5]) MOD 16, ORD (buffer [4]) MOD 32, ORD (buffer [6]), ORD (buffer
+            [7]), ORD (buffer [8]), 0);
         IF result >= 0 THEN
             result := SetBinaryTime (stamp)
         END

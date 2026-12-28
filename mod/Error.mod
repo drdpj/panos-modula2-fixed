@@ -363,8 +363,8 @@ END XGetErrorInformation;
 
 (* Makes the message for an error that has no text, such as "Error 16_1F".
 
-   FAULT: a '%' also divides the information. So if a name has one, the message has only the part
-   before it.
+   FIXED (#26): a '%' in the text stands for all of the information. One in the information divided
+   it, so if a name had one, the message had only the part before it. No text has two.
    Acorn: 00854 *)
 PROCEDURE GetErrorMessage(VAR DetectFacility: ARRAY OF CHAR;
                           VAR Length1       : CARDINAL;
@@ -382,7 +382,6 @@ VAR
     result : INTEGER;
     ch : CHAR;
     i : CARDINAL;
-    used : CARDINAL;
     j : CARDINAL;
     name : ARRAY [0..23] OF CHAR;
 
@@ -483,29 +482,23 @@ BEGIN
             info := ADR (NoInfo)
         END;
         Length3 := 0;
-        used := 0;
         name := "<unknown>";
         FOR j := 1 TO ORD (text^ [0]) DO
             ch := text^ [j];
             IF ch # "%" THEN
                 Put (ch)
             ELSE
-                ch := info^ [used];
-                IF (ch = 0C) OR (ch = "%") THEN
-                    i := 0;
+                i := 0;
+                IF info^ [0] = 0C THEN
                     WHILE name [i] # 0C DO
                         Put (name [i]);
                         INC (i)
                     END
                 ELSE
-                    REPEAT
-                        Put (ch);
-                        INC (used);
-                        ch := info^ [used]
-                    UNTIL (ch = 0C) OR (ch = "%")
-                END;
-                IF ch = "%" THEN
-                    INC (used)
+                    WHILE info^ [i] # 0C DO
+                        Put (info^ [i]);
+                        INC (i)
+                    END
                 END
             END
         END;

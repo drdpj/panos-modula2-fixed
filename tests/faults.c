@@ -58,6 +58,13 @@ extern int CreateDirectory() asm;
 extern int SetFileInformation() asm;
 extern int XRun() asm;
 extern int Name() asm;
+extern int AddDevice() asm;
+extern int ControlEventVariable() asm;
+extern int Dump() asm;
+extern int GetErrorMessage() asm;
+extern int GetFileInformation() asm;
+extern int IntegerToString() asm;
+extern int SetErrorInformation() asm;
 extern int DeclareEventHandler() asm;
 extern int RemoveEventHandler() asm;
 extern int EventStatus() asm;
@@ -1028,6 +1035,8 @@ name_of_c()                                     /* 109 */
 #define ADC 3                                   /* events */
 #define VSYNC 4
 #define ESCAPE 6
+#define ADFS 0x73666461                         /* its name, as a number */
+#define ENTRY_POINT 2                           /* what Dump should write */
 #define LOST 128
 #define OTHER 255
 #define ENOUGH 40                               /* events to fill the queue, which has 16 places */
@@ -1678,6 +1687,284 @@ partly_linked()                                 /* 53 */
     printf("%s\n", box == 77 ? "didn't run" : "ran");
 }
 
+empty_alias()                                   /* 4 */
+{
+    SetGlobalString("Alias$nothing", 13, ".key a~", 7);
+    printf("nothing %X\n", error(InterpretString("nothing", 7)));
+    printf("with a word %X\n", error(InterpretString("nothing word", 12)));
+    SetGlobalString("Alias$something", 15, ".key a~.echo <a>", 16);
+    fflush(stdout);
+    printf("something %X\n", error(InterpretString("something word", 14)));
+}
+
+try_number(number, base, size) int number, base, size;
+{
+    int r, n;
+    char text[40];
+    n = 0;
+    r = IntegerToString(text, size, &n, number, base);
+    if (r >= 0 && n < size) text[n] = 0;
+    text[size] = 0;
+    printf("%d in %d: %X", size, base, error(r));
+    if (r >= 0) printf(", %d, %s", n, text);
+    printf("\n");
+}
+
+short_number()                                  /* 7 */
+{
+    try_number(-1234, 10, 6);
+    try_number(-1234, 10, 5);
+    try_number(-255, 16, 6);
+    try_number(-255, 16, 5);
+    try_number(-1234, 10, 4);
+}
+
+char disc_full[] = {0, 0xC6, 'D', 'i', 's', 'c', ' ', 'f', 'u', 'l', 'l', 0}; /* 6502 code, for 0A00: BRK and an error */
+
+/* this file is so small that all of it is written when it is closed */
+dump_error()                                    /* 23 */
+{
+    int i;
+    printf("dumped %X\n", error(Dump("adfs::0.$.t.dump", 16, ENTRY_POINT, 0)));
+    for (i = 0; i < sizeof(disc_full); i++) poke(0xA00 + i, disc_full[i]);
+    for (i = 0x218; i <= 0x21A; i += 2) {       /* BPUTV and GBPBV: nothing can be written */
+        poke(i, 0);
+        poke(i + 1, 0xA);
+    }
+    printf("full %X\n", error(Dump("adfs::0.$.t.dump", 16, ENTRY_POINT, 0)));
+}
+
+no_extent()                                     /* 129: writes a file when the heap has only room for 12 bytes */
+{
+    int s, i, done;
+    s = FindOutput("store:short", 11);
+    leave(0);
+    for (i = 0; i < 4; i++) {                   /* four places that aren't side by side */
+        Deallocate(bits[i * 2]);
+        bits[i * 2] = 0;
+    }
+    printf("written %X, ", error(SBlockWrite(&done, s, 20000, area)));
+    printf("closed %X\n", error(CloseStream(s)));
+    restore();
+    fflush(stdout);
+    printf("deleted %X\n", error(DeleteFile("store:short", 11)));
+}
+
+say_message(r) int r;
+{
+    int n, len;
+    char detected[20], about[20], text[80];
+    GetErrorMessage(detected, 20, &n, about, 20, &n, text, 79, &len, r);
+    text[len] = 0;
+    printf("%s\n", text);
+}
+
+percent()                                       /* 26 */
+{
+    say_message(FindInput("adfs::0.$.t.50%off", 18));
+    say_message(FindInput("adfs::0.$.t.%off%", 17));
+    say_message(FindInput("adfs::0.$.t.plain", 17));
+    say_message(SetErrorInformation(FindInput("nosuch:one", 10), "", 0));
+}
+
+wrong_action()                                  /* 41 */
+{
+    int count;
+    count = 0;
+    printf("action %X\n", error(ControlEventVariable(ESCAPE, 5, 1, 0)));
+    printf("action %X\n", error(ControlEventVariable(ESCAPE, 5, &count, 0)));
+    printf("address %X\n", error(ControlEventVariable(ESCAPE, 1, 1, 0)));
+    printf("right %X, ", error(ControlEventVariable(ESCAPE, 1, &count, 0)));
+    printf("taken %X, ", error(ControlEventVariable(ESCAPE, 4, &count, 0)));
+    printf("stopped %X\n", error(ControlEventVariable(ESCAPE, 3, &count, 0)));
+}
+
+lost_handlers()                                 /* 42 */
+{
+    int i, r, before;
+    before = room();
+    for (i = 0; i < 100; i++) r = DeclareEventHandler(hold, ESCAPE, 3, 0);
+    printf("%X, lost %d\n", error(r), before - room());
+}
+
+char econet[] = {                               /* 6502 code, for 0A00: as if there was an Econet */
+    /* 0A00: OSBYTE. 50 (sent), 51 (did it come?) and 143, 18 (use the filing system) are ours */
+    0xC9, 0x32, 0xF0, 0x0D, 0xC9, 0x33, 0xF0, 0x0C, 0xC9, 0x8F, 0xD0, 0x0C, 0xE0, 0x12, 0xD0, 8,
+    0x60,
+    0xA2, 0, 0x60,
+    0xAE, 0xC2, 0x0A, 0x60,
+    /* 0A18: the others go on */
+    0x6C, 0xBA, 0x0A,
+    /* 0A1B: OSWORD. 17, 19 and 20 are ours */
+    0xC9, 0x11, 0x90, 0x5C, 0xC9, 0x15, 0xB0, 0x58, 0xC9, 0x12, 0xF0, 0x54, 0x86, 0xA8, 0x84, 0xA9,
+    0xA0, 0, 0xC9, 0x13, 0xF0, 0x1F, 0xC9, 0x14, 0xF0, 0x32, 0xB1, 0xA8, 0xD0, 0x0B, 0xAD, 0xC3,
+    0x0A, 0x91, 0xA8, 0xF0, 3, 0xCE, 0xC3, 0x0A,
+    0x60,
+    /* 0A44: 17: who answered? 1.200 */
+    0xA0, 3, 0xA9, 0xC8, 0x91, 0xA8, 0xC8, 0xA9, 1, 0x91, 0xA8, 0x60,
+    /* 0A50: 19: sets the printer server, or refuses */
+    0xB1, 0xA8, 0xC9, 3, 0xD0, 0xED, 0xAD, 0xC4, 0x0A, 0xF0, 0xE8, 0, 0xA9, 0x4E, 0x6F, 0x74,
+    0x20, 0x74, 0x68, 0x65, 0x72, 0x65, 0,
+    /* 0A67: 20: the file server's time */
+    0xA0, 3, 0x98, 0x38, 0xE9, 3, 0x91, 0xA8, 0xC8,
+    0xB9, 0xC1, 0x0A, 0x91, 0xA8, 0xC8, 0xC0, 9, 0xD0, 0xF6, 0x60,
+    0x6C, 0xBC, 0x0A,
+    /* 0A7E: OSFILE 5: gives a file the date */
+    0xC9, 5, 0xD0, 0x25, 0x8E, 0xB8, 0x0A, 0x8C, 0xB9, 0x0A, 0x20, 0xA7, 0x0A, 0x48, 0xAE, 0xB8,
+    0x0A, 0xAC, 0xB9, 0x0A, 0x86, 0xA8, 0x84, 0xA9, 0xA0, 0x0F, 0xAD, 0xC5, 0x0A, 0x91, 0xA8, 0xC8,
+    0xAD, 0xC6, 0x0A, 0x91, 0xA8, 0xA4, 0xA9, 0x68, 0x60,
+    0x6C, 0xBE, 0x0A,
+    /* 0AAA: OSARGS: the filing system is the 5th, the NFS */
+    0x48, 0x98, 0xD0, 6, 0x68, 0xD0, 4, 0xA9, 5, 0x60,
+    0x68,
+    0x6C, 0xC0, 0x0A,
+    0,
+    0,
+    /* 0ABA: what the vectors were */
+    0, 0,
+    0, 0,
+    0, 0,
+    0, 0,
+    /* 0AC2: 51 gives this: nothing came */
+    0x7F,
+    /* 0AC3: 17 accepts so many */
+    1,
+    /* 0AC4: does 19 refuse? */
+    0,
+    /* 0AC5: day, month and year, hour, minute, second */
+    0, 0, 0, 0, 0,
+    /* 0ACA: USERV comes here. All four vectors change at once, as poke needs them */
+    8, 0x78, 0xA9, 0x0A, 0x8D, 0x0B, 2, 0x8D, 0x0D, 2, 0x8D, 0x13, 2, 0x8D, 0x15, 2,
+    0xA9, 0, 0x8D, 0x0A, 2, 0xA9, 0x1B, 0x8D, 0x0C, 2, 0xA9, 0x7E, 0x8D, 0x12, 2, 0xA9,
+    0xAA, 0x8D, 0x14, 2, 0x28, 0x60,
+};
+
+#define REPLY 0xC2                              /* where those are */
+#define OPENS 0xC3
+#define REFUSE 0xC4
+#define DATE 0xC5
+#define INSTALL 0xCA
+
+int vectors[] = {0x20A, 0x20C, 0x212, 0x214};    /* BYTEV, WORDV, FILEV and ARGSV */
+
+/* ADFS answers in place of a file server. The date is the 23rd of December, and "high" is what a later server puts
+   above the day */
+start_econet(year, high) int year, high;
+{
+    int i, s, *p, *device, driver;
+    static int none[2];
+    econet[DATE] = high * 32 + 23;
+    econet[DATE + 1] = year * 16 + 12;
+    econet[DATE + 2] = 12;
+    econet[DATE + 3] = 34;
+    econet[DATE + 4] = 56;
+    for (i = 0; i < 4; i++) {
+        econet[0xBA + i * 2] = peek(vectors[i]);
+        econet[0xBB + i * 2] = peek(vectors[i] + 1);
+    }
+    for (i = 0; i < sizeof(econet); i++) poke(0xA00 + i, econet[i]);
+    poke(0x200, INSTALL);
+    poke(0x201, 0xA);
+    os_call(136, 0, 0);                         /* calls USERV */
+    s = FindInput("adfs::0.$.t.hi-cmd", 18);    /* its stream leads to the driver of filing systems */
+    driver = 0;
+    for (i = 2, p = (int *) s; i < 20 && driver == 0; i++) {
+        device = (int *) p[i];
+        if (p[i] > 0 && p[i] < 0x100000 && p[i] % 4 == 0 && *device == ADFS) driver = device[4];
+    }
+    CloseStream(s);
+    OSWord(2, none);                            /* the clock isn't set */
+    printf("nfs %X\n", error(AddDevice("nfs", 3, driver)));
+}
+
+say_date(r, s) int r; struct stamp *s;
+{
+    int n;
+    char out[24];
+    n = 0;
+    if (r >= 0) r = StandardTimeOfBinaryTime(out, 23, &n, s);
+    out[n] = 0;
+    printf("%X, %s\n", error(r), out);
+}
+
+server_time(year, high) int year, high;         /* 25 */
+{
+    int n;
+    char out[24];
+    start_econet(year, high);
+    n = 0;
+    StandardTime(out, 23, &n);
+    out[n > 16 ? 16 : n] = 0;
+    printf("time %s\n", out);
+}
+
+server_date()                                   /* 43 */
+{
+    int about[4], f;
+    struct stamp s;
+    f = FindOutput("adfs::0.$.sdisc", 15);      /* Panos uses this command of the NFS. Here it only returns */
+    SWriteByte(f, 0x60);
+    CloseStream(f);
+    about[0] = about[1] = 0xFFFF0900;
+    about[2] = 1;
+    about[3] = 0x33;
+    s.low = s.high = 0;
+    SetFileInformation("adfs::0.$.sdisc", 15, about, &s);
+    start_econet(13, 2);
+    say_date(GetFileInformation(about, &s, "nfs:$.sdisc", 11), &s);
+    poke(0xA00 + DATE, 23);                     /* from one that knows only four bits */
+    say_date(GetFileInformation(about, &s, "nfs:$.sdisc", 11), &s);
+}
+
+/* fills the stack below here with negative numbers that begin with a 3, the answer of a printer that is ready */
+int soil_answers()
+{
+    int i, x[1500];
+    for (i = 0; i < 1500; i++) x[i] = 0x80000003;
+    return x[7];
+}
+
+network_printer()                               /* 55 */
+{
+    int s;
+    start_econet(13, 2);
+    s = FindOutput("printer#1.200:", 14);
+    printf("station %X\n", s < 0 ? error(s) : 0);
+    if (s >= 0) CloseStream(s);
+    poke(0xA00 + REPLY, 0);
+    poke(0xA00 + OPENS, 1);
+    soil_answers();
+    s = FindOutput("printer#laser:", 14);
+    printf("name %X\n", s < 0 ? error(s) : 0);
+    if (s >= 0) CloseStream(s);
+    poke(0xA00 + REFUSE, 1);
+    s = FindOutput("printer#1.201:", 14);
+    printf("refused %X\n", s < 0 ? error(s) : 0);
+    if (s < 0) say_message(s);
+}
+
+damage()                                        /* 60 */
+{
+    int i, a, b, *p;
+    Allocate(&a, 40);
+    Allocate(&b, 40);
+    fflush(stdout);
+    p = (int *) a;
+    for (i = 10; i < 14; i++) p[i] = 0x12345;
+    Deallocate(b);
+    Deallocate(a);
+    Allocate(&a, 40);
+    printf("still here\n");
+}
+
+no_day()                                        /* 77 */
+{
+    try_time("1986-02-00 11:23:12.14");
+    try_time("00 Feb 86 11:23:12");
+    try_time("1986-02-01 11:23:12.14");
+    try_time("31 Jan 86 11:23:12");
+}
+
 main(argc, argv) int argc; char *argv[];
 {
     int n, i;
@@ -1733,6 +2020,19 @@ main(argc, argv) int argc; char *argv[];
     case 51: code_address(); break;
     case 52: names_outside(); break;
     case 53: partly_linked(); break;
+    case 4: empty_alias(); break;
+    case 7: short_number(); break;
+    case 23: dump_error(); break;
+    case 129: no_extent(); break;
+    case 25: server_time(13, 2); break;
+    case 225: server_time(5, 0); break;         /* one that knows only four bits */
+    case 26: percent(); break;
+    case 41: wrong_action(); break;
+    case 42: lost_handlers(); break;
+    case 43: server_date(); break;
+    case 55: network_printer(); break;
+    case 60: damage(); break;
+    case 77: no_day(); break;
     case 64: store_long_name(); break;
     case 124: store_sixteen(); break;
     case 65: store_ten_open(); break;

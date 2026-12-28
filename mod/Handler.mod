@@ -867,8 +867,11 @@ BEGIN
     END
 END AddFirst;
 
-(* Has an event change a variable, or stops that. Returns the count for VARIABLE_TAKE. FAULT: a
-   wrong action is noticed only after the address has been checked. Acorn: 0D4BC *)
+(* Has an event change a variable, or stops that. Returns the count for VARIABLE_TAKE.
+
+   FIXED (#41): a wrong action is noticed first. If the address was wrong too, only that was
+   reported.
+   Acorn: 0D4BC *)
 PROCEDURE ControlEventVariable (Event : CARDINAL; Action : CARDINAL; Variable : ADDRESS;
                                 Value : CARDINAL) : INTEGER;
 VAR
@@ -890,6 +893,8 @@ BEGIN
     result := EventNumber (number, Event);
     IF result < 0 THEN
         RETURN result
+    ELSIF Action > 4 THEN
+        RETURN EventError (1)
     END;
     result := CheckAddress (Variable);
     IF result < 0 THEN
@@ -973,7 +978,8 @@ BEGIN
 END XControlEventVariable;
 
 (* Has a procedure called for an event. It is given the number in "handle", so that one
-   procedure can have several uses. FAULT: if the action is wrong, 12 bytes of store are lost.
+   procedure can have several uses. FIXED (#42): if the action is wrong, the 12 bytes of store
+   are given back. They were lost.
    Acorn: 0D60D *)
 PROCEDURE DeclareEventHandler (NewHandler : UserEventHandler;
                                 Event:CARDINAL;
@@ -1004,6 +1010,7 @@ BEGIN
                 RemoveAll (LastHandler);
                 AddFirst (new, LastHandler)
         ELSE
+            SystemDeallocate (new);
             RETURN EventError (1)
         END
     END;

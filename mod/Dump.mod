@@ -247,7 +247,8 @@ BEGIN
     RETURN 0
 END MakeTable;
 
-(* FAULT: an error in closing the file is ignored, so the last of it may be missing.
+(* FIXED (#23): an error in closing the file is returned. It was ignored, though the last of the
+   file may be missing then.
    Acorn: 16E73 *)
 PROCEDURE Dump(filename: ARRAY OF CHAR;
                 content: DumpContentBits;
@@ -255,7 +256,7 @@ PROCEDURE Dump(filename: ARRAY OF CHAR;
 VAR
     stack : ADDRESS;
     result : INTEGER;
-    ignored : INTEGER;
+    closed : INTEGER;
     information : ProgramInfo;
     table : ADDRESS;
     stream : CARDINAL;
@@ -273,7 +274,10 @@ BEGIN
         ELSE
             stream := CARDINAL (result);
             result := WriteFile (stream, table, information, environment);
-            ignored := CloseStream (stream)
+            closed := CloseStream (stream);
+            IF result >= 0 THEN
+                result := closed
+            END
         END;
         SystemDeallocate (table)
     END;

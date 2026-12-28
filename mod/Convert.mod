@@ -158,8 +158,8 @@ BEGIN
     RETURN GetCard (S, index, Number)
 END StringToCardinal;
 
-(* FAULT: if S is too short for the number, CopyCC stops the program. CardinalToString returns an
-   error instead. Acorn: 108BC *)
+(* FIXED (#7): if S is too short for the number, this returns an error, as CardinalToString does.
+   CopyCC stopped the program. Acorn: 108BC *)
 PROCEDURE IntegerToString (VAR S : ARRAY OF CHAR; VAR Slength : CARDINAL;
                            Number : INTEGER; Base : CARDINAL) : INTEGER;
 BEGIN
@@ -179,6 +179,9 @@ BEGIN
     END;
     PutDigits (Number, Base);
     Buffer [BufferIndex] := 0C;
+    IF BufferIndex > HIGH (S) + 1 THEN
+        RETURN NoRoomForResult (StrToIntFacility)
+    END;
     CopyCC (Buffer, S);
     Slength := BufferIndex;
     RETURN 0
