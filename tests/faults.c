@@ -59,6 +59,7 @@ extern int SetFileInformation() asm;
 extern int XRun() asm;
 extern int Name() asm;
 extern int AddDevice() asm;
+extern int GetDirEntry() asm;
 extern int XGetGlobalStringName() asm;
 extern int XInitDirRead() asm;
 extern int ControlEventVariable() asm;
@@ -1947,15 +1948,14 @@ network_printer()                               /* 55 */
 
 damage()                                        /* 60 */
 {
-    int i, a, b, *p;
-    Allocate(&a, 40);
-    Allocate(&b, 40);
+    int size, a, b, c, *header;
+    size = Allocate(&a, 4000);                  /* so large that they are side by side, after all the others */
+    Allocate(&b, 4000);
+    Allocate(&c, 4000);
     fflush(stdout);
-    p = (int *) a;
-    for (i = 10; i < 14; i++) p[i] = 0x12345;
-    Deallocate(b);
-    Deallocate(a);
-    Allocate(&a, 40);
+    header = (int *) (a + size);                /* of b, which says where the next block is */
+    header[0] = header[1] = 0x12345;
+    Deallocate(c);                              /* is looked for from the start, so by way of b */
     printf("still here\n");
 }
 
@@ -2013,6 +2013,47 @@ int same_text(a, b) char *a, *b;
 {
     while (*a != 0 && *a == *b) a++, b++;
     return *a == *b;
+}
+
+list_directory(name, extension) char *name, *extension;
+{
+    int i, r, handle, len, info[12];
+    char file[40];
+    r = InitDirRead(&handle, name, length(name), 1, 0, extension, length(extension));
+    printf("%s, %s: %X", name, extension, error(r));
+    for (i = 1; i <= r; i++) {
+        GetDirEntry(file, 39, &len, info, i, handle);
+        file[len] = 0;
+        printf(" %s", file);
+    }
+    if (r >= 0) EndDirRead(handle);
+    printf("\n");
+}
+
+last_dash()                                     /* 29 */
+{
+    CreateDirectory("adfs::0.$.t.src", 15);
+    CloseStream(make("adfs::0.$.t.src.one-mod", 5));
+    CloseStream(make("adfs::0.$.t.src.two-def", 5));
+    CloseStream(make("adfs::0.$.t.src.plain", 5));
+    list_directory("adfs::0.$.t.src", "");
+    list_directory("adfs::0.$.t.src-", "");
+    list_directory("adfs::0.$.t.src-", "-mod");
+    list_directory("adfs::0.$.t.none-", "");
+    CreateDirectory("store:src", 9);
+    CloseStream(make("store:src.one-mod", 5));
+    list_directory("store:src-", "-mod");
+    list_directory("store:-", "");
+}
+
+new_directory(name, new) char *name, *new;      /* 67: these are the same on both, and on Acorn's */
+{
+    int about[4], stamp[2];
+    CreateDirectory(name, length(name));
+    GetFileInformation(about, stamp, name, length(name));
+    printf("%s: locked %d, ", name, (about[3] & 8) != 0);
+    printf("renamed %d, ", RenameFile(name, length(name), new, length(new)) >= 0);
+    printf("deleted %d\n", DeleteFile(name, length(name)) >= 0);
 }
 
 main(argc, argv) int argc; char *argv[];
@@ -2083,6 +2124,8 @@ main(argc, argv) int argc; char *argv[];
     case 55: network_printer(); break;
     case 60: damage(); break;
     case 77: no_day(); break;
+    case 29: last_dash(); break;
+    case 67: new_directory("store:dir", "store:new"); new_directory("adfs::0.$.t.dir", "adfs::0.$.t.new"); break;
     case 82: last_argument(); break;
     case 83: name_by_number(); break;
     case 64: store_long_name(); break;

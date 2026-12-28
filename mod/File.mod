@@ -825,7 +825,11 @@ END SearchDFS;
    files with that are found, but the rest of the filter isn't looked at.
 
    FIXED (#28): it is an error if there isn't room in the heap for what this keeps. That was
-   written at the start of memory. Acorn: 05617 *)
+   written at the start of memory.
+
+   FIXED (#29): a name that ends with '-' is that of the directory without it, as in "Src-". It was
+   taken as a directory too, but then the '-' came before the names of the files that were looked
+   for in it. On ADFS that gave an error, or no files. Acorn: 05617 *)
 PROCEDURE ReadDirectory (VAR handle : DirHandle; name : ARRAY OF CHAR;
                          readInfo, withoutExtensions : BOOLEAN; filter : ARRAY OF CHAR;
                          logical : BOOLEAN) : INTEGER;
@@ -1017,6 +1021,10 @@ VAR
 BEGIN
     IF Kind (name) # 2 THEN
         RETURN FileErrorAbout (DirectoryNotFound, name)
+    END;
+    length := LengthC (name);
+    IF name [length - 1] = "-" THEN (* its extension is empty *)
+        name [length - 1] := 0C
     END;
     result := GetFullName (device, length, path, length, name, logical);
     IF result < 0 THEN
@@ -1246,8 +1254,6 @@ BEGIN
 END ReadDirectory;
 
 (* Reads a directory. The extension is what follows the '-', or empty for all files.
-
-   FAULT: a name that ends with '-' is accepted, and then the directory is read wrongly on ADFS.
    Acorn: 05C77 *)
 PROCEDURE InitDirRead(VAR handle   : DirHandle;
                         dirName    : ARRAY OF CHAR;
